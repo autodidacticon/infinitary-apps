@@ -132,6 +132,8 @@ Those pages stay loaded while another tab shows on a compact window, as the iPho
 A sideways swipe anywhere on the card pages the row, except one that starts on the body's own sideways controls, as on the iPhone (`docs/ios.md`, INF-3110): a document-start script in the body's frame reports the rectangles of sliders, canvases, draggable elements, elements whose `touch-action` keeps sideways panning or whose cursor grabs, and sideways scrollers, which the trusted page passes on in the view's pixels (`CardBody`).
 A drag that starts inside one of them and goes sideways stays the body's, so the control moves and the row stays; one that goes up or down still scrolls the card.
 Android has no content world of its own for that script, so it runs beside the body's scripts, which can change only the rectangles it reports.
+A card keeps one 48 dp bar in place, as the iPhone does (INF-6136, `CardBar`): its kind, a review finding, the quick mark, its task's key, where its crewmate runs and the minus that puts it aside, all centred on one line.
+The title, body, sound, files, secret fields, thread, reply row and choices scroll under the bar in the card's one scroller (`card-scroll`), in the iPhone's foot order with the choices last; on a phone on its side, a window shorter than 480 dp, the bar scrolls with them so the card's words keep the room.
 A card's choices sit at its foot in the iPhone's footer order, quiet ones such as the app's Decline first and the default last at the trailing edge, wrapping onto another line when they do not fit, and a label wider than the row wraps inside its button; a live note has only its one button, Done or Got it.
 While a required question in the body has no answer, the default is drawn muted, a faint hairline with muted words, and a press on it says to answer each required question first.
 A decision whose body asks questions starts its choices' first line with the count of its answers, in the iPhone's words (`CardAnswersCount`): the questions still to answer, then the picks once every required one has one, with the changed answers and those left to their default after them.
@@ -144,7 +146,7 @@ A scroll still in progress takes the next press to stop itself, and a swipe that
 The minus hears a press its card or the row took that way as its own tap once the finger lifts where it pressed (`tapThroughScroll`), so a tap on it right after a swipe still puts the card aside or shows the refusal.
 A change runs on the session's own scope, so a card that leaves at the tap still hears its outcome.
 Critique on a ready plan card (#426) answers nothing, as on the Mac: its tap sends the choice with no intent (`PhoneSession.pressInPlace`), so the card stays on the row and the computer redraws it in place, and a refusal shows in the change notice.
-Replies keep their drafts per card, threads show under the card, and changes are off with the session's words while the computer is out of reach or lets the phone only read.
+Replies keep their drafts per card, a card's thread shows above its reply row, and changes are off with the session's words while the computer is out of reach or lets the phone only read.
 The shown card reads its thread once the computer is in reach, again each time it comes back.
 A card is read once its body drew while it was shown at rest with the app in front, or once it rests on a phone whose WebView cannot draw a body; a card a press or a swipe passes before it draws was never read.
 A body kept while another tab showed hands back what it drew as its page takes it, so it counts as drawn again at once.
@@ -496,7 +498,7 @@ A journey back without some of its iPhone part's cards names them here with the 
 | `address` | `testJoinByAddress` | `AddressJourney` |
 | `pick` | `testMenuPickSurvivesAWorkspaceRedraw` | `PickJourney` |
 | `cards-revise` | `testRevisionKeepsTheThreadShowing` | Phase 1, pending INF-11812 |
-| `cards-top-bar` | `testCardTopBar` | Phase 1, pending INF-11812 |
+| `cards-top-bar` | `testCardTopBar` | `CardsTopBarJourney` |
 | `cards-revised-scroll` | `testRevisedCardScrollsToItsChoices` | `CardsRevisedScrollJourney` |
 | `project-filter` | `testProjectFilter` | `ProjectFilterJourney` |
 | `project-filter-cards` | `testProjectFilterCards` | Phase 1, pending INF-11856 |
