@@ -1167,7 +1167,7 @@ test("after Always allow all, a tool the server adds and one it rewords still as
   await test.step("the server lists a new tool and rewords add_note, and a crewmate's read refreshes them", async () => {
     publishNotes(notes, { notes: SAMPLE_NOTES, later: true });
     await page.keyboard.press("Escape");
-    const title = `${MCP_NOTES_PROMPT_MARKER} after the update`;
+    const title = `${MCP_NOTES_PROMPT_MARKER} with a refreshed roster`;
     const input = promptInput(page);
     await input.click();
     await input.fill(`${SPAWN_PROMPT_MARKER} ${title}`);

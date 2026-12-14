@@ -71,7 +71,6 @@ import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
 import { FIRSTMATE_READER } from "./outsideReads";
 import { chooseAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
 import { IntegrationPlaceKeeps } from "./placeKeeps";
-import { rosterMoves, rosterRevision, writeGrants } from "./rosterRevision";
 import {
   READER_INTEGRATION_ANSWER_MAX,
   READER_INTEGRATION_FENCE,
@@ -80,6 +79,7 @@ import {
   type ReaderRule,
 } from "./readerReach";
 import { writeRules } from "./ruleWrites";
+import { rosterMoves, rosterRevision, writeGrants } from "./rosterRevision";
 import { type PlacedCall, placedLine, screenCall, stillHeld } from "./screenCall";
 import {
   type IntegrationListen,
