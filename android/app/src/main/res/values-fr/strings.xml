@@ -2740,6 +2740,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows ne lance pas %1$s tout seul : placez devant le programme qui l’exécute, par exemple node.exe pour un fichier JavaScript ou python.exe pour un fichier Python.</string>
     <string name="integrationsPlaceChanges">Tout ajout ou toute modification dans %1$s</string>
     <string name="integrationsPlaceRemovals">Toute suppression dans %1$s</string>
+    <string name="integrationsRulesStale">Les actions ont changé depuis votre dernier coup d’œil. Regardez de nouveau la liste, puis choisissez à nouveau.</string>
     <string name="integrationsSignInAgain">Rouvrir la page</string>
     <string name="integrationsSignInCancel">Annuler</string>
     <string name="integrationsSignInCancelled">La connexion a été annulée.</string>

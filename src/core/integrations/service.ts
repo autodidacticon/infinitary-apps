@@ -1136,17 +1136,14 @@ Do not repeat this call; read ${name} to check what happened first.`
   ): IntegrationsView {
     const row = this.byId(id);
     if (row.binding.kind !== "mcp")
-      // i18n-exempt: Settings draws the line only on an MCP row, so this answer reaches an agent or a script
+      // i18n-exempt: Settings draws the line only on an MCP row, so no person reads this; it reaches an agent or a script
       throw new IntegrationRefusal(
         `${this.viewOf(row).name} is not an MCP server, so its actions are set one by one.`,
       );
     const off = row.settings.off ?? [];
     // An Always allow is for the actions the person saw; one the server added since asks until it is seen.
-    if (rule !== "ask" && seen !== rosterRevision(row.connection.actions, off))
-      // i18n-exempt: Settings draws the line only on an MCP row, so this answer reaches an agent or a script
-      throw new IntegrationRefusal(
-        `${this.viewOf(row).name} lists different actions than the ones you saw. Refresh Settings and set them again.`,
-      );
+    if (rule !== "ask" && seen !== this.rosterOf(row, off))
+      throw new IntegrationRefusal(m.integrationsRulesStale());
     const approvals = this.options.store.approvals();
     const moves = rosterMoves(row.connection.actions, off, rule).filter(
       ({ spec, allowed }) => this.granted(row, spec, approvals) !== allowed,
@@ -1157,6 +1154,12 @@ Do not repeat this call; read ${name} to check what happened first.`
     const view = this.changed();
     this.options.ruleChanged?.();
     return view;
+  }
+
+  /** The digest of an MCP row's on actions, connection and sign-in, as a view draws it. */
+  private rosterOf(row: Row, off: readonly string[]): string {
+    const { actions, signInRevision } = row.connection;
+    return rosterRevision(actions, off, { ref: row.ref, signInRevision });
   }
 
   /** Settings' list of saved places and open tasks' yeses (INF-7339 piece 2). */
@@ -1732,7 +1735,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.runsAt ? { runsAt: row.connection.runsAt } : {}),
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
       ...(row.binding.kind === "mcp"
-        ? { actionsRevision: rosterRevision(row.connection.actions, row.settings.off ?? []) }
+        ? { actionsRevision: this.rosterOf(row, row.settings.off ?? []) }
         : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),

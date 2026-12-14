@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "7f8740ad67561504"
+    "f9f0c0e5c3bf70d5"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -309,6 +309,7 @@ Infinitary 把应用的密钥保存在[机密](/zh-hans/secrets/)中，“**重�
 对大多数 MCP 服务器，包括 Notion、Linear 和 Atlassian，服务器自己标为只读的操作就算读取，所以这个选择信任服务器的说法；对 Slack，则由 Infinitary 自己的列表决定，“**读取资源**”始终算读取。
 “**全部始终允许**”会先说明它涵盖多少个操作、其中多少个会更改或发送，再按一次才保存；按住不放只会使它进入待确认状态，所以需要分开的两次按下。
 “**全部始终允许**”和“**允许读取，更改时询问**”作用于你看到的操作；如果自该行绘制以来服务器的操作发生了变化，它们会被拒绝，且不保存任何内容。
+连接被替换或重新登录后，旧的按下同样会被拒绝。
 “**动态**”会写出服务器和你的选择。
 已关闭的操作保持不变，之后每个操作自己的规则仍由你更改。
 服务器之后添加或改写的操作，仍会先询问你。

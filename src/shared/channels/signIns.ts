@@ -517,7 +517,7 @@ export const signInChannels = {
       z.enum(["allow", "ask", "reads"]),
       // Null where a paired view's JSON link carried an undefined revision before `seen`.
       z.string().length(64).nullish(),
-      z.string().length(64).optional(),
+      z.string().length(64).nullish(),
     ]),
     response: integrationsViewSchema,
   },

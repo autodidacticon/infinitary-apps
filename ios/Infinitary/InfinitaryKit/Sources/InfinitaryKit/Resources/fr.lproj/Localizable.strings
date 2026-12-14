@@ -2292,6 +2292,7 @@
 "integrationsMcpWindowsOpensWithApp" = "Windows ne lance pas %1$@ tout seul : placez devant le programme qui l’exécute, par exemple node.exe pour un fichier JavaScript ou python.exe pour un fichier Python.";
 "integrationsPlaceChanges" = "Tout ajout ou toute modification dans %1$@";
 "integrationsPlaceRemovals" = "Toute suppression dans %1$@";
+"integrationsRulesStale" = "Les actions ont changé depuis votre dernier coup d’œil. Regardez de nouveau la liste, puis choisissez à nouveau.";
 "integrationsSignInAgain" = "Rouvrir la page";
 "integrationsSignInCancel" = "Annuler";
 "integrationsSignInCancelled" = "La connexion a été annulée.";

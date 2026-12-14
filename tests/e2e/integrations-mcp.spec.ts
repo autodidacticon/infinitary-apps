@@ -129,6 +129,15 @@ function notesServer(prefix: string): { notes: string; runs: string } {
   return { notes, runs: `'${process.execPath}' '${STAND_IN}' stdio modern '${notes}'` };
 }
 
+/** What the saved yeses hold, whole, or nothing before the first is saved. */
+function approvalsFile(userData: string): string {
+  try {
+    return readFileSync(join(userData, "integrations", "action-approvals.json"), "utf8");
+  } catch {
+    return "";
+  }
+}
+
 let launched: LaunchedApp | undefined;
 
 test.afterEach(async () => {
@@ -1016,8 +1025,22 @@ test("an MCP server's Every action line is reached by Tab, arms on Enter and kee
     expect(await rules()).toEqual(actions.map(() => "ask"));
   });
 
+  await test.step("a held Enter only arms: its repeats neither confirm nor save, and a distinct press saves", async () => {
+    const approvals = () => approvalsFile(launched?.userDataDir ?? "");
+    const saved = approvals();
+    await focusOn(allow);
+    // One key down and held: Playwright sends a repeated keydown (repeat set) for each further down.
+    await page.keyboard.down("Enter");
+    for (let repeat = 0; repeat < 5; repeat++) await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(line).toContainText(m.settingsIntegrationsEveryAllowArmed(covered));
+    await untilFocused(allow);
+    expect(await rules()).toEqual(actions.map(() => "ask"));
+    expect(approvals()).toBe(saved);
+    // The press that ends the held one is a distinct press: it saves.
+  });
+
   await test.step("a second Enter saves every action and the focus stays", async () => {
-    await pressKey(allow, "Enter");
     await pressKey(allow, "Enter");
     await expect.poll(rules).toEqual(actions.map(() => "allow"));
     await expect(allow).toHaveAttribute("aria-pressed", "true");
@@ -1201,5 +1224,89 @@ test("after Always allow all, a tool the server adds and one it rewords still as
       "Enter",
     );
     expect(JSON.parse(readFileSync(notes, "utf8")).notes).not.toContain(MCP_NOTES_REMINDER);
+  });
+});
+
+/**
+ * Upstream issue #496: Always allow all covers the connection the person saw.
+ * After the press armed it, the connection is replaced (its command edited),
+ * and neither the armed press nor the request it would have sent saves a grant.
+ */
+test("after Always allow all was armed, replacing the connection takes the old press back and saves no grant", async () => {
+  const { runs } = notesServer("infinitary-mcp-every-replaced-");
+  const other = notesServer("infinitary-mcp-every-replaced-with-");
+  launched = await launchApp({});
+  const { app, page, userDataDir: userData } = launched;
+  const { id } = await page.evaluate((server) => window.infinitary.integrations.addMcp(server), {
+    name: MCP_NOTES_NAME,
+    runs,
+  });
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const toggle = tab.locator(`[data-integration-toggle="${id}"]`);
+  await expect(tab.locator(`[data-integration-row="${id}"]`)).toContainText(
+    INTEGRATIONS_MCP_WORDS.connected,
+    { timeout: 30_000 },
+  );
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await pressKey(toggle, "Enter");
+  const line = tab.locator(`[data-integration-every="${id}"]`);
+  const allow = line.locator('[data-integration-every-rule="allow"]');
+  const row = async () =>
+    (await page.evaluate(() => window.infinitary.integrations.list())).integrations.find(
+      (entry) => entry.id === id,
+    );
+  const rules = async () => (await row())?.actions.map((action) => action.rule);
+  const asked = (await rules())?.map(() => "ask");
+  const seen = await row();
+  const saved = approvalsFile(userData);
+
+  await test.step("Enter arms the line for the connection the person saw", async () => {
+    await pressKey(allow, "Enter");
+    await expect(line.locator("[role=status]")).toHaveCount(1);
+  });
+
+  await test.step("the connection is replaced, and the arming goes with it", async () => {
+    await page.evaluate(
+      ([server, patch]) => window.infinitary.integrations.configure(server, patch),
+      [id, { runs: other.runs, expected: seen?.runsRevision }] as const,
+    );
+    await expect.poll(async () => (await row())?.runsRevision).not.toBe(seen?.runsRevision);
+    await expect(tab.locator(`[data-integration-row="${id}"]`)).toContainText(
+      INTEGRATIONS_MCP_WORDS.connected,
+      { timeout: 30_000 },
+    );
+    await expect(line.locator("[role=status]")).toHaveCount(0);
+  });
+
+  await test.step("the old press's own request is refused and no grant is saved", async () => {
+    const refused = await page.evaluate(
+      ([server, revision, digest]) =>
+        window.infinitary.integrations.rules(server, "allow", revision, digest).then(
+          () => "saved",
+          (error: Error) => error.message,
+        ),
+      [id, seen?.runsRevision, seen?.actionsRevision] as const,
+    );
+    expect(refused).not.toBe("saved");
+    // The current command with the digest the person saw: the roster read is what refuses it.
+    const current = (await row())?.runsRevision;
+    const stale = await page.evaluate(
+      ([server, revision, digest]) =>
+        window.infinitary.integrations.rules(server, "allow", revision, digest).then(
+          () => "saved",
+          (error: Error) => error.message,
+        ),
+      [id, current, seen?.actionsRevision] as const,
+    );
+    expect(stale).not.toBe("saved");
+    expect(await rules()).toEqual(asked);
+    expect(approvalsFile(userData)).toBe(saved);
+  });
+
+  await test.step("a press on the new connection only arms", async () => {
+    await pressKey(allow, "Enter");
+    await expect(line.locator("[role=status]")).toHaveCount(1);
+    expect(await rules()).toEqual(asked);
+    expect(approvalsFile(userData)).toBe(saved);
   });
 });

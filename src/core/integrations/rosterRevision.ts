@@ -5,18 +5,22 @@ import { actionSignature } from "./yeses";
 
 /**
  * What an MCP row's on actions were when a view drew them (`actionsRevision`):
- * a digest of each on action's name and signature, so an Always allow of the
+ * a digest of the connection and of each on action's name and signature, so an Always allow of the
  * whole roster refuses once the server lists something the person did not see.
  */
 export function rosterRevision(
   specs: readonly IntegrationActionSpec[],
   off: readonly string[],
+  /** The connection the digest is for: replacing it, or signing in again, changes the digest. */
+  bound: { ref: string; signInRevision?: string },
 ): string {
   const pairs = specs
     .filter((spec) => !off.includes(spec.name))
     .map((spec) => [spec.name, actionSignature(spec)])
     .sort(([a], [b]) => (a === b ? 0 : (a as string) < (b as string) ? -1 : 1));
-  return createHash("sha256").update(JSON.stringify(pairs)).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([bound.ref, bound.signInRevision ?? null, pairs]))
+    .digest("hex");
 }
 
 /** What each on action of a server becomes under a rule of Every action: allowed or asking. */

@@ -3007,6 +3007,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">لا يشغّل Windows الملف %1$s بمفرده: ضع قبله البرنامج الذي يشغّله، مثل node.exe لملف JavaScript أو python.exe لملف Python.</string>
     <string name="integrationsPlaceChanges">أي إضافة أو تغيير في %1$s</string>
     <string name="integrationsPlaceRemovals">أي حذف في %1$s</string>
+    <string name="integrationsRulesStale">تغيّرت الإجراءات منذ أن اطلعت عليها. ألقِ نظرة على القائمة مرة أخرى ثم اختر من جديد.</string>
     <string name="integrationsSignInAgain">فتح الصفحة مرة أخرى</string>
     <string name="integrationsSignInCancel">إلغاء</string>
     <string name="integrationsSignInCancelled">أُلغي تسجيل الدخول.</string>

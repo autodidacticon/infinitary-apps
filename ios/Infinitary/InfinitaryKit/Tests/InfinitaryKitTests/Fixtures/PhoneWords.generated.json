@@ -2434,6 +2434,7 @@
   {"said":{"m":"integrationsMcpWindowsOpensWithApp","a":{"file":"‹file›"}},"words":"Windows does not start ‹file› by itself: put the program that runs it in front of it, such as node.exe for a JavaScript file or python.exe for a Python file."},
   {"said":{"m":"integrationsPlaceChanges","a":{"project":"‹project›"}},"words":"Any add or change in ‹project›"},
   {"said":{"m":"integrationsPlaceRemovals","a":{"project":"‹project›"}},"words":"Any removal in ‹project›"},
+  {"said":{"m":"integrationsRulesStale"},"words":"The actions changed since you looked. Look at the list again, then choose again."},
   {"said":{"m":"integrationsSignInAgain"},"words":"Open the page again"},
   {"said":{"m":"integrationsSignInCancel"},"words":"Cancel"},
   {"said":{"m":"integrationsSignInCancelled"},"words":"The sign-in was cancelled."},

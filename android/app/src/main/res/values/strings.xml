@@ -2651,6 +2651,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows does not start %1$s by itself: put the program that runs it in front of it, such as node.exe for a JavaScript file or python.exe for a Python file.</string>
     <string name="integrationsPlaceChanges">Any add or change in %1$s</string>
     <string name="integrationsPlaceRemovals">Any removal in %1$s</string>
+    <string name="integrationsRulesStale">The actions changed since you looked. Look at the list again, then choose again.</string>
     <string name="integrationsSignInAgain">Open the page again</string>
     <string name="integrationsSignInCancel">Cancel</string>
     <string name="integrationsSignInCancelled">The sign-in was cancelled.</string>

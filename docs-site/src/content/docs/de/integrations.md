@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "7f8740ad67561504"
+    "f9f0c0e5c3bf70d5"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -309,6 +309,7 @@ In der geöffneten Zeile eines MCP-Servers setzt die Zeile **Jede Aktion** die R
 Bei den meisten MCP-Servern, auch Notion, Linear und Atlassian, liest eine Aktion, wenn der Server sie selbst als nur lesend kennzeichnet; die Wahl vertraut also dem Wort des Servers. Bei Slack entscheidet Infinitarys eigene Liste, und **Eine Ressource lesen** ist immer eine Leseaktion.
 **Alle immer erlauben** nennt zuerst, wie viele Aktionen es umfasst und wie viele davon ändern oder senden, und speichert, wenn du es noch einmal drückst; eine gehaltene Taste macht es nur scharf, es braucht also zwei getrennte Drücke.
 **Alle immer erlauben** und **Lesen erlauben, bei Änderungen fragen** gelten für die Aktionen, die du gesehen hast, und werden abgelehnt, ohne etwas zu speichern, wenn sich die Aktionen des Servers geändert haben, seit die Zeile gezeichnet wurde.
+Eine ersetzte Verbindung oder eine neue Anmeldung lehnt ebenfalls einen alten Druck ab.
 **Aktivität** nennt den Server und die Wahl.
 Ausgeschaltete Aktionen bleiben unberührt, und die Regel jeder Aktion kannst du danach weiter selbst ändern.
 Eine Aktion, die der Server später hinzufügt oder umschreibt, fragt dich weiterhin zuerst.

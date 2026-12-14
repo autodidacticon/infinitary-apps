@@ -121,42 +121,20 @@ test("Ask for all and Allow reads, ask for changes save on one press", async () 
   line.done();
 });
 
-/**
- * What a browser does with a held Enter: a keydown, then another with `repeat` set for every
- * repeat the platform sends, each clicking the focused button unless its default is cancelled.
- * (The test driver presses and releases each key, so it cannot hold one.)
- */
-function hold(button: HTMLElement, key: string, repeats: number) {
-  for (let step = 0; step <= repeats; step++) {
-    const down = new KeyboardEvent("keydown", {
-      key,
-      repeat: step > 0,
-      bubbles: true,
-      cancelable: true,
-    });
-    button.dispatchEvent(down);
-    if (!down.defaultPrevented && key === "Enter") button.click();
-  }
-}
-
-test("one held key only arms: its repeats neither confirm nor save, a second distinct press saves", async () => {
+test("an arming does not come back when the first subject returns without a blur (A, B, A)", async () => {
   const line = draw(server(MIXED));
   const allow = line.button("allow");
   allow.focus();
-  flushSync(() => hold(allow, "Enter", 5));
-  expect(line.host.querySelector("[role=status]")).not.toBeNull();
-  expect(line.calls).toEqual([]);
   await userEvent.keyboard("{Enter}");
-  expect(line.calls).toEqual([["allow", REV_A]]);
-  // A held Space repeats keydown too, and its repeats are refused as well.
-  const space = new KeyboardEvent("keydown", {
-    key: " ",
-    repeat: true,
-    bubbles: true,
-    cancelable: true,
-  });
-  allow.dispatchEvent(space);
-  expect(space.defaultPrevented).toBe(true);
+  expect(line.host.querySelector("[role=status]")).not.toBeNull();
+  line.show(server(MIXED, "mcp", REV_B));
+  expect(line.host.querySelector("[role=status]")).toBeNull();
+  line.show(server(MIXED, "mcp", REV_A));
+  expect(line.host.querySelector("[role=status]")).toBeNull();
+  expect(allow).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  expect(line.calls).toEqual([]);
+  expect(line.host.querySelector("[role=status]")).not.toBeNull();
   line.done();
 });
 

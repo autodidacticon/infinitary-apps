@@ -2829,6 +2829,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows не запускает %1$s сам по себе: укажите перед ним программу, которая его выполняет, например node.exe для файла JavaScript или python.exe для файла Python.</string>
     <string name="integrationsPlaceChanges">Любое добавление или изменение в проекте %1$s</string>
     <string name="integrationsPlaceRemovals">Любое удаление в проекте %1$s</string>
+    <string name="integrationsRulesStale">Действия изменились с тех пор, как вы на них смотрели. Посмотрите список ещё раз и выберите снова.</string>
     <string name="integrationsSignInAgain">Открыть страницу снова</string>
     <string name="integrationsSignInCancel">Отменить</string>
     <string name="integrationsSignInCancelled">Вход отменён.</string>

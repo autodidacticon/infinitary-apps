@@ -1266,6 +1266,11 @@ export function mcpIntegration(
   const slackServer = (server: Pick<McpSavedServer, "runs">): boolean =>
     serviceOf(server) === "slack";
 
+  const signInFacts = (id: string) => {
+    const saved = signIns.find((entry) => entry.id === id);
+    return saved ? { signIn: true as const, signInRevision: String(saved.signedInAt) } : {};
+  };
+
   const connectionOf = (server: McpSavedServer): IntegrationConnection => ({
     id: server.id,
     account: signIns.find((entry) => entry.id === server.id)?.account ?? null,
@@ -1280,7 +1285,7 @@ export function mcpIntegration(
     ...(serviceOf(server) === "slack" ? { about: SLACK_ABOUT } : {}),
     ...(serviceOf(server) === "x" ? { about: X_ABOUT } : {}),
     ...eventsOf(server, serviceOf(server)),
-    ...(signIns.some((entry) => entry.id === server.id) ? { signIn: true as const } : {}),
+    ...signInFacts(server.id),
     ...(serviceOf(server) === "x"
       ? { fence: X_DATA_FENCE, kept: X_KEPT }
       : isAddress(server.runs)

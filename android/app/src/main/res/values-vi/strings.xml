@@ -2562,6 +2562,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows không tự khởi động %1$s: hãy viết chương trình chạy tệp đó ở phía trước, chẳng hạn node.exe cho tệp JavaScript hoặc python.exe cho tệp Python.</string>
     <string name="integrationsPlaceChanges">Mọi thao tác thêm hoặc thay đổi trong %1$s</string>
     <string name="integrationsPlaceRemovals">Mọi thao tác xóa trong %1$s</string>
+    <string name="integrationsRulesStale">Các thao tác đã thay đổi kể từ lúc bạn xem. Hãy xem lại danh sách rồi chọn lại.</string>
     <string name="integrationsSignInAgain">Mở lại trang</string>
     <string name="integrationsSignInCancel">Hủy</string>
     <string name="integrationsSignInCancelled">Đã hủy đăng nhập.</string>

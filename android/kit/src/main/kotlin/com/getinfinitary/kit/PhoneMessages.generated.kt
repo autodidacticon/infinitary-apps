@@ -2386,6 +2386,7 @@ object PhoneMessages {
     fun `integrationsMcpWindowsOpensWithApp`(`file`: String): String = PhoneWords.format("integrationsMcpWindowsOpensWithApp", listOf(`file`))
     fun `integrationsPlaceChanges`(`project`: String): String = PhoneWords.format("integrationsPlaceChanges", listOf(`project`))
     fun `integrationsPlaceRemovals`(`project`: String): String = PhoneWords.format("integrationsPlaceRemovals", listOf(`project`))
+    fun `integrationsRulesStale`(): String = PhoneWords.format("integrationsRulesStale", listOf())
     fun `integrationsSignInAgain`(): String = PhoneWords.format("integrationsSignInAgain", listOf())
     fun `integrationsSignInCancel`(): String = PhoneWords.format("integrationsSignInCancel", listOf())
     fun `integrationsSignInCancelled`(): String = PhoneWords.format("integrationsSignInCancelled", listOf())

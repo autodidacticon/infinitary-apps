@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "7f8740ad67561504"
+    "f9f0c0e5c3bf70d5"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -309,6 +309,7 @@ Sur la ligne ouverte d’un serveur MCP, la ligne **Toutes les actions** règle 
 Pour la plupart des serveurs MCP, dont Notion, Linear et Atlassian, une action est une lecture quand le serveur la marque lui-même en lecture seule, donc ce choix se fie à sa parole ; pour Slack, c’est la liste propre à Infinitary qui décide, et **Lire une ressource** est toujours une lecture.
 **Toujours autoriser toutes** indique d’abord combien d’actions elle couvre et combien d’entre elles modifient ou envoient, puis s’enregistre quand vous appuyez de nouveau ; une touche maintenue enfoncée ne fait que l’armer, il faut donc deux appuis distincts.
 **Toujours autoriser toutes** et **Autoriser les lectures, demander pour les modifications** s’appliquent aux actions que vous avez vues et sont refusées, sans rien enregistrer, si les actions du serveur ont changé depuis que la ligne a été dessinée.
+Une connexion remplacée ou une nouvelle connexion refuse aussi un ancien appui.
 **Activité** nomme le serveur et le choix.
 Les actions désactivées sont laissées telles quelles, et la règle propre à chaque action reste à vous de la changer ensuite.
 Une action que le serveur ajoute ou réécrit plus tard vous demande toujours d’abord.

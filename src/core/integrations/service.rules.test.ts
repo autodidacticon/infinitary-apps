@@ -32,6 +32,7 @@ function fixture(options: { editable?: boolean; extra?: number } = {}) {
     ),
   ];
   const store = new IntegrationSettingsStore(scratchDir("infinitary-every-action-"));
+  const signedIn = { revision: "1000" };
   const notes: IntegrationBinding = {
     kind: "mcp",
     many: true,
@@ -42,6 +43,7 @@ function fixture(options: { editable?: boolean; extra?: number } = {}) {
         account: "sam",
         health: "ok",
         ...(options.editable ? { runs: "notes-mcp --stdio", canEditRuns: true } : {}),
+        signInRevision: signedIn.revision,
         actions: listed,
       },
     ],
@@ -80,7 +82,7 @@ function fixture(options: { editable?: boolean; extra?: number } = {}) {
   /** The roster digest of the row as the view draws it now. */
   const seen = () =>
     service.view().integrations.find((row) => row.id === "mcp-notes")?.actionsRevision;
-  return { store, service, ruleChanged, rules, revision, ref, seen, listed };
+  return { store, service, ruleChanged, rules, revision, ref, seen, listed, signedIn };
 }
 
 describe("setting every action of an MCP server at once (issue 496)", () => {
@@ -197,10 +199,10 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
     // The server lists one more tool after the view was drawn.
     listed.push(spec("wipe_notes", "changes"));
     expect(() => service.setRules("mcp-notes", "allow", undefined, drawn)).toThrow(
-      "Notes lists different actions than the ones you saw. Refresh Settings and set them again.",
+      "The actions changed since you looked. Look at the list again, then choose again.",
     );
-    expect(() => service.setRules("mcp-notes", "reads", undefined, drawn)).toThrow(/different/);
-    expect(() => service.setRules("mcp-notes", "allow")).toThrow(/different/);
+    expect(() => service.setRules("mcp-notes", "reads", undefined, drawn)).toThrow(/changed/);
+    expect(() => service.setRules("mcp-notes", "allow")).toThrow(/changed/);
     expect(store.approvals()).toEqual({});
     expect(store.ruleMarks()).toEqual({});
     expect(ruleChanged).not.toHaveBeenCalled();
@@ -209,6 +211,64 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
     service.setRules("mcp-notes", "ask");
     service.setRules("mcp-notes", "allow", undefined, seen());
     expect(rules().wipe_notes).toBe("allow");
+  });
+
+  it("refuses an Always allow once the connection was replaced under the same id", () => {
+    const { service, store, ref, seen, ruleChanged } = fixture();
+    const drawn = seen();
+    const refs = store.connections();
+    refs["mcp-notes"] = { ...refs["mcp-notes"]!, ref: "replaced-connection" };
+    store.writeConnections(refs);
+    expect(ref()).toBe("replaced-connection");
+    expect(seen()).not.toBe(drawn);
+    expect(() => service.setRules("mcp-notes", "allow", undefined, drawn)).toThrow(/changed/);
+    expect(store.approvals()).toEqual({});
+    expect(ruleChanged).not.toHaveBeenCalled();
+    service.setRules("mcp-notes", "allow", undefined, seen());
+    expect(Object.keys(store.approvals()["replaced-connection"] ?? {})).toHaveLength(4);
+  });
+
+  it("refuses an Always allow drawn before a fresh sign-in and saves no grant", () => {
+    const { service, store, seen, signedIn, ruleChanged } = fixture();
+    const drawn = seen();
+    signedIn.revision = "2000";
+    expect(seen()).not.toBe(drawn);
+    expect(() => service.setRules("mcp-notes", "allow", undefined, drawn)).toThrow(/changed/);
+    expect(store.approvals()).toEqual({});
+    expect(ruleChanged).not.toHaveBeenCalled();
+    service.setRules("mcp-notes", "allow", undefined, seen());
+    expect(Object.keys(store.approvals())).toHaveLength(1);
+  });
+
+  it("names the server in the trail from a roster of thousands without a scan per action", () => {
+    const { service, seen } = fixture({ extra: 2000 });
+    const line = ACTIONS["integration-action-rules"];
+    const before = service.view();
+    service.setRules("mcp-notes", "allow", undefined, seen());
+    const after = service.view();
+    expect(line.trailOf?.(["mcp-notes", "allow"], after, before)).toEqual({
+      id: "Notes",
+      rule: "allow",
+    });
+    // Count each look at an earlier action's name where no rule moved, so every action is checked:
+    // a scan per action would make millions of looks.
+    let looks = 0;
+    const counted = {
+      ...after,
+      integrations: after.integrations.map((row) => ({
+        ...row,
+        actions: row.actions.map((action) =>
+          Object.defineProperty({ ...action }, "name", {
+            get: () => {
+              looks += 1;
+              return action.name;
+            },
+          }),
+        ),
+      })),
+    };
+    expect(line.trailOf?.(["mcp-notes", "allow"], after, counted)).toBeNull();
+    expect(looks).toBeLessThan(10_000);
   });
 
   it("draws the roster digest only on an MCP row, from its on actions alone", () => {

@@ -57478,9 +57478,16 @@
             ]
           },
           {
-            "type": "string",
-            "minLength": 64,
-            "maxLength": 64
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         ],
         "items": false,

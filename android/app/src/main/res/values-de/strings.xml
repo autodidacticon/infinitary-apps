@@ -2651,6 +2651,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows startet %1$s nicht von selbst: Setze das Programm, das die Datei ausführt, davor, etwa node.exe für eine JavaScript-Datei oder python.exe für eine Python-Datei.</string>
     <string name="integrationsPlaceChanges">Jedes Hinzufügen oder Ändern in %1$s</string>
     <string name="integrationsPlaceRemovals">Jedes Entfernen in %1$s</string>
+    <string name="integrationsRulesStale">Die Aktionen haben sich geändert, seit du sie gesehen hast. Sieh dir die Liste noch einmal an und wähle dann erneut.</string>
     <string name="integrationsSignInAgain">Seite erneut öffnen</string>
     <string name="integrationsSignInCancel">Abbrechen</string>
     <string name="integrationsSignInCancelled">Die Anmeldung wurde abgebrochen.</string>

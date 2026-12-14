@@ -392,10 +392,10 @@ export const integrationLines = {
     trailOf: ([id, rule], result, before) => {
       const row = (result as IntegrationsView).integrations.find((entry) => entry.id === id);
       const old = (before as IntegrationsView).integrations.find((entry) => entry.id === id);
+      // The earlier rules by name once, so a large roster is not scanned per action.
+      const earlier = new Map(old?.actions.map((prior) => [prior.name, prior.rule]));
       const moved = row?.actions.some(
-        (action) =>
-          action.enabled &&
-          old?.actions.find((prior) => prior.name === action.name)?.rule !== action.rule,
+        (action) => action.enabled && earlier.get(action.name) !== action.rule,
       );
       return row && moved ? { id: row.name, rule } : null;
     },

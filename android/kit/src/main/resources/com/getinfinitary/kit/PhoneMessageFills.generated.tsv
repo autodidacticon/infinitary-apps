@@ -2380,6 +2380,7 @@ integrationsMcpSignInResult	name
 integrationsMcpWindowsOpensWithApp	file	
 integrationsPlaceChanges	project	
 integrationsPlaceRemovals	project	
+integrationsRulesStale		
 integrationsSignInAgain		
 integrationsSignInCancel		
 integrationsSignInCancelled		

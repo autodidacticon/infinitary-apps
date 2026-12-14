@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "7f8740ad67561504"
+    "f9f0c0e5c3bf70d5"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -309,6 +309,7 @@ Na linha aberta de um servidor MCP, a linha **Todas as ações** define de uma v
 Na maioria dos servidores MCP, incluindo Notion, Linear e Atlassian, uma ação é uma leitura quando o próprio servidor a marca como somente leitura, então a escolha confia na palavra do servidor; no Slack, a lista do próprio Infinitary decide, e **Ler um recurso** é sempre uma leitura.
 **Sempre permitir todas** diz primeiro quantas ações abrange e quantas delas mudam ou enviam, e salva quando você aperta de novo; manter a tecla pressionada apenas a arma, então são necessários dois apertos separados.
 **Sempre permitir todas** e **Permitir leituras, perguntar sobre mudanças** valem para as ações que você viu e são recusadas, sem salvar nada, se as ações do servidor mudaram desde que a linha foi desenhada.
+Uma conexão substituída ou um novo login também recusa um aperto antigo.
 **Atividade** nomeia o servidor e a escolha.
 As ações desativadas ficam como estão, e a regra própria de cada ação continua sendo sua para mudar depois.
 Uma ação que o servidor adicionar ou reescrever depois ainda pergunta a você primeiro.

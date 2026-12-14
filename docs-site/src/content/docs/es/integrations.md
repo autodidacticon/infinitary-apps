@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "7f8740ad67561504"
+    "f9f0c0e5c3bf70d5"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -309,6 +309,7 @@ En la fila abierta de un servidor MCP, la línea **Todas las acciones** fija a l
 En la mayoría de los servidores MCP, incluidos Notion, Linear y Atlassian, una acción es una lectura cuando el propio servidor la marca como de solo lectura, así que la opción se fía de lo que dice el servidor; en Slack decide la lista propia de Infinitary, y **Leer un recurso** siempre es una lectura.
 **Permitir siempre todas** dice primero cuántas acciones abarca y cuántas de ellas cambian o envían, y se guarda cuando lo presionas de nuevo; mantener la tecla pulsada solo lo arma, así que hacen falta dos pulsaciones separadas.
 **Permitir siempre todas** y **Permitir lecturas, preguntar por cambios** se aplican a las acciones que viste y se rechazan, sin guardar nada, si las acciones del servidor cambiaron desde que se dibujó la fila.
+Una conexión reemplazada o un inicio de sesión nuevo también rechaza una pulsación antigua.
 **Actividad** nombra el servidor y la opción.
 Las acciones desactivadas no se tocan, y la regla propia de cada acción sigue siendo tuya para cambiarla después.
 Una acción que el servidor añada o reescriba más tarde te sigue preguntando primero.

@@ -2562,6 +2562,7 @@
     <string name="integrationsMcpWindowsOpensWithApp">Windows 不會直接啟動 %1$s：請在它前面寫上執行它的程式，例如 JavaScript 檔案用 node.exe，Python 檔案用 python.exe。</string>
     <string name="integrationsPlaceChanges">%1$s 中的任何新增或變更</string>
     <string name="integrationsPlaceRemovals">%1$s 中的任何刪除</string>
+    <string name="integrationsRulesStale">自你查看以來，操作已變更。請重新查看清單，然後再選一次。</string>
     <string name="integrationsSignInAgain">重新開啟頁面</string>
     <string name="integrationsSignInCancel">取消</string>
     <string name="integrationsSignInCancelled">登入已取消。</string>

@@ -92,6 +92,9 @@ export function EveryAction({
   const seen = integration.actionsRevision;
   const key = `${integration.id}:${seen ?? ""}:${on.length}:${changes}`;
   const [armedFor, setArmedFor] = useState<string | null>(null);
+  // The subject changed (another row, digest or count): the confirmation the person gave is gone,
+  // not hidden, so it cannot come back if the first subject does. Focus stays where it is.
+  if (armedFor !== null && armedFor !== key) setArmedFor(null);
   const armed = armedFor === key;
   const setArmed = (next: boolean) => setArmedFor(next ? key : null);
   if (integration.kind !== "mcp" || integration.actions.length === 0) return null;
@@ -124,11 +127,6 @@ export function EveryAction({
             off={set}
             onBlur={() => rule === "allow" && setArmed(false)}
             onKeyDown={(event) => {
-              // A held Enter or Space repeats; only a distinct press arms or confirms.
-              if (event.repeat && (event.key === "Enter" || event.key === " ")) {
-                event.preventDefault();
-                return;
-              }
               if (event.key === "Escape" && asking) {
                 event.stopPropagation();
                 setArmed(false);
