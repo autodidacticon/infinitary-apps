@@ -522,7 +522,7 @@ internal fun NewCardNotice(notice: PhoneNotice, haze: HazeState, frosted: Boolea
     }
 }
 
-/** Home: the stage's row of cards and, under it, the message box with its last two rounds. */
+/** Home: the stage's row of cards and, under it, the message box with its last two rounds, or the newest alone over a card. */
 @Composable
 private fun HomeColumn(
     session: PhoneSession,
@@ -549,7 +549,7 @@ private fun HomeColumn(
         // The stage sits above the message box so the card pager keeps its whole 48dp touch area: Compose widens a
         // shorter round's touch area up into the pager, and the node drawn on top keeps the overlap.
         HomeStage(session, stage, bodies, scene, focus, Modifier.weight(1f).zIndex(1f), panels, pagerKeys, frosted, openTask, onHidePast) { inView = it }
-        MessageBox(session, draft, focus, { PhoneMessageHint.fields(inView, recordTask()) }, haze, frosted, over, openConversation, pastCard = past)
+        MessageBox(session, draft, focus, cardUp = stage.isNotEmpty(), { PhoneMessageHint.fields(inView, recordTask()) }, haze, frosted, over, openConversation, pastCard = past)
     }
 }
 
