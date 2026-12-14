@@ -87454,6 +87454,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Any removal in ${project}`;
   }
+  function integrationsRulesStale() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تغيّرت الإجراءات منذ أن اطلعت عليها. ألقِ نظرة على القائمة مرة أخرى ثم اختر من جديد.`;
+      case "de":
+        return `Die Aktionen haben sich geändert, seit du sie gesehen hast. Sieh dir die Liste noch einmal an und wähle dann erneut.`;
+      case "es":
+        return `Las acciones cambiaron desde que las viste. Mira la lista de nuevo y elige otra vez.`;
+      case "fr":
+        return `Les actions ont changé depuis votre dernier coup d’œil. Regardez de nouveau la liste, puis choisissez à nouveau.`;
+      case "ja":
+        return `最後に確認してからアクションが変更されました。一覧をもう一度確認して、選び直してください。`;
+      case "ko":
+        return `확인한 이후 작업이 변경되었습니다. 목록을 다시 확인한 다음 다시 선택하세요.`;
+      case "pt-BR":
+        return `As ações mudaram desde que você olhou. Veja a lista de novo e escolha outra vez.`;
+      case "ru":
+        return `Действия изменились с тех пор, как вы на них смотрели. Посмотрите список ещё раз и выберите снова.`;
+      case "vi":
+        return `Các thao tác đã thay đổi kể từ lúc bạn xem. Hãy xem lại danh sách rồi chọn lại.`;
+      case "zh-Hans":
+        return `自你查看以来，操作已发生变化。请重新查看列表，然后再次选择。`;
+      case "zh-Hant":
+        return `自你查看以來，操作已變更。請重新查看清單，然後再選一次。`;
+      case "en-XA":
+        return `[Ţĥé áçţîöñš çĥáñĝéð šîñçé ýöû ļööķéð. Ļööķ áţ ţĥé ļîšţ áĝáîñ, ţĥéñ çĥööšé áĝáîñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮The actions changed since you looked. Look at the list again, then choose again.‬`;
+    }
+    return `The actions changed since you looked. Look at the list again, then choose again.`;
+  }
   function integrationsSignInAgain() {
     switch (currentLanguage()) {
       case "ar":
@@ -248358,6 +248389,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     integrationsMcpWindowsOpensWithApp,
     integrationsPlaceChanges,
     integrationsPlaceRemovals,
+    integrationsRulesStale,
     integrationsSignInAgain,
     integrationsSignInCancel,
     integrationsSignInCancelled,
@@ -255009,6 +255041,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "integrationsMcpWindowsOpensWithApp": ["file"],
     "integrationsPlaceChanges": ["project"],
     "integrationsPlaceRemovals": ["project"],
+    "integrationsRulesStale": [],
     "integrationsSignInAgain": [],
     "integrationsSignInCancel": [],
     "integrationsSignInCancelled": [],
