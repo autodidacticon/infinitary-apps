@@ -21,8 +21,16 @@ const action = (
   enabled = true,
 ): IntegrationActionView => ({ name, label: name, effect, enabled, rule });
 
-const server = (actions: IntegrationActionView[], kind: IntegrationView["kind"] = "mcp") =>
+const REV_A = "a".repeat(64);
+const REV_B = "b".repeat(64);
+
+const server = (
+  actions: IntegrationActionView[],
+  kind: IntegrationView["kind"] = "mcp",
+  actionsRevision: string | undefined = REV_A,
+) =>
   ({
+    actionsRevision,
     id: "mcp-notes",
     kind,
     name: "Notes",
@@ -34,15 +42,20 @@ const server = (actions: IntegrationActionView[], kind: IntegrationView["kind"] 
   }) as IntegrationView;
 
 function draw(integration: IntegrationView) {
-  const calls: EveryRule[] = [];
+  const calls: [EveryRule, string | undefined][] = [];
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  flushSync(() =>
-    root.render(<EveryAction integration={integration} onRules={(rule) => calls.push(rule)} />),
-  );
+  const show = (next: IntegrationView) =>
+    flushSync(() =>
+      root.render(
+        <EveryAction integration={next} onRules={(rule, seen) => calls.push([rule, seen])} />,
+      ),
+    );
+  show(integration);
   return {
     calls,
+    show,
     host,
     button: (rule: EveryRule) =>
       host.querySelector<HTMLButtonElement>(
@@ -75,7 +88,7 @@ test("the first press of Always allow all arms and names what it covers, the sec
   );
   expect(allow).toHaveFocus();
   await userEvent.keyboard("{Enter}");
-  expect(line.calls).toEqual(["allow"]);
+  expect(line.calls).toEqual([["allow", REV_A]]);
   expect(allow).toHaveFocus();
   line.done();
 });
@@ -101,7 +114,73 @@ test("Ask for all and Allow reads, ask for changes save on one press", async () 
   const line = draw(server(MIXED.map((entry) => ({ ...entry, rule: "allow" as const }))));
   await userEvent.click(line.button("ask"));
   await userEvent.click(line.button("reads"));
-  expect(line.calls).toEqual(["ask", "reads"]);
+  expect(line.calls).toEqual([
+    ["ask", undefined],
+    ["reads", REV_A],
+  ]);
+  line.done();
+});
+
+/**
+ * What a browser does with a held Enter: a keydown, then another with `repeat` set for every
+ * repeat the platform sends, each clicking the focused button unless its default is cancelled.
+ * (The test driver presses and releases each key, so it cannot hold one.)
+ */
+function hold(button: HTMLElement, key: string, repeats: number) {
+  for (let step = 0; step <= repeats; step++) {
+    const down = new KeyboardEvent("keydown", {
+      key,
+      repeat: step > 0,
+      bubbles: true,
+      cancelable: true,
+    });
+    button.dispatchEvent(down);
+    if (!down.defaultPrevented && key === "Enter") button.click();
+  }
+}
+
+test("one held key only arms: its repeats neither confirm nor save, a second distinct press saves", async () => {
+  const line = draw(server(MIXED));
+  const allow = line.button("allow");
+  allow.focus();
+  flushSync(() => hold(allow, "Enter", 5));
+  expect(line.host.querySelector("[role=status]")).not.toBeNull();
+  expect(line.calls).toEqual([]);
+  await userEvent.keyboard("{Enter}");
+  expect(line.calls).toEqual([["allow", REV_A]]);
+  // A held Space repeats keydown too, and its repeats are refused as well.
+  const space = new KeyboardEvent("keydown", {
+    key: " ",
+    repeat: true,
+    bubbles: true,
+    cancelable: true,
+  });
+  allow.dispatchEvent(space);
+  expect(space.defaultPrevented).toBe(true);
+  line.done();
+});
+
+test("a changed actions digest, a changed count or another row takes the arming back without saving", async () => {
+  const line = draw(server(MIXED));
+  const allow = line.button("allow");
+  allow.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(line.host.querySelector("[role=status]")).not.toBeNull();
+  // A tool refresh changed the digest, the counts are the same: the person read a roster that is gone.
+  line.show(server(MIXED, "mcp", REV_B));
+  expect(line.host.querySelector("[role=status]")).toBeNull();
+  await userEvent.keyboard("{Enter}");
+  expect(line.calls).toEqual([]);
+  expect(line.host.querySelector("[role=status]")).not.toBeNull();
+  // The same digest and counts under another connection is another row.
+  line.show({ ...server(MIXED, "mcp", REV_B), id: "mcp-other" } as IntegrationView);
+  expect(line.host.querySelector("[role=status]")).toBeNull();
+  await userEvent.keyboard("{Enter}");
+  expect(line.calls).toEqual([]);
+  // The same row redrawn with the same digest keeps what was armed, and the confirm names that digest.
+  line.show({ ...server(MIXED, "mcp", REV_B), id: "mcp-other" } as IntegrationView);
+  await userEvent.keyboard("{Enter}");
+  expect(line.calls).toEqual([["allow", REV_B]]);
   line.done();
 });
 

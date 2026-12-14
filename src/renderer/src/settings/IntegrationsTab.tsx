@@ -785,12 +785,13 @@ export function IntegrationsTab() {
             }
             {...(!isView(thisMac) || thisMac.integrationActionRules === true
               ? {
-                  onRules: (rule: EveryRule) =>
+                  onRules: (rule: EveryRule, seen?: string) =>
                     change(() =>
                       window.infinitary.integrations.rules(
                         integration.id,
                         rule,
                         integration.runsRevision,
+                        seen,
                       ),
                     ),
                 }
@@ -1269,7 +1270,7 @@ function IntegrationActions({
   onAction: (name: string, enabled: boolean) => void;
   onRule: (name: string, allowed: boolean) => void;
   /** Set only where the home lists `integration-action-rules`; the Every action line draws then. */
-  onRules?: (rule: EveryRule) => void;
+  onRules?: (rule: EveryRule, seen?: string) => void;
 }) {
   // The same three functions on every draw, calling the newest ones given, so
   // an action whose line did not change is not drawn again.

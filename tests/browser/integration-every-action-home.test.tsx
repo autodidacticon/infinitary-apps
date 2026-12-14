@@ -26,6 +26,8 @@ const server = (list: IntegrationActionView[]) =>
     name: "Notes",
     account: null,
     runs: "notes-server",
+    runsRevision: "r".repeat(64),
+    actionsRevision: "a".repeat(64),
     health: "ok",
     paused: false,
     actions: list,
@@ -58,10 +60,25 @@ async function openRow(home?: ThisMac) {
   return bridge;
 }
 
-test("the line draws over the actions of a home that lists the change and saves Allow reads, ask for changes", async () => {
+test("the line draws over the actions of a home that lists the change and saves Allow reads and Always allow all with the digest seen", async () => {
   const bridge = await openRow({ ...VIEW, integrationActionRules: true });
   await userEvent.click(page.getByRole("button", { name: m.settingsIntegrationsEveryReads() }));
   await vi.waitFor(() =>
-    expect(bridge.requests("inf:integrations:rules")).toEqual([["mcp-notes", "reads"]]),
+    expect(bridge.requests("inf:integrations:rules")).toEqual([
+      ["mcp-notes", "reads", "r".repeat(64), "a".repeat(64)],
+    ]),
+  );
+  // Always allow all asks twice and sends the same digest (one window per file, so one test).
+  const allow = page.getByRole("button", { name: m.settingsIntegrationsEveryAllow() });
+  await userEvent.click(allow);
+  expect(bridge.requests("inf:integrations:rules")).toHaveLength(1);
+  await userEvent.click(allow);
+  await vi.waitFor(() =>
+    expect(bridge.requests("inf:integrations:rules")[1]).toEqual([
+      "mcp-notes",
+      "allow",
+      "r".repeat(64),
+      "a".repeat(64),
+    ]),
   );
 });

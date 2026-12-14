@@ -82,13 +82,15 @@ export function EveryAction({
   onRules,
 }: {
   integration: IntegrationView;
-  onRules: (rule: EveryRule) => void;
+  onRules: (rule: EveryRule, seen?: string) => void;
 }) {
   const on = integration.actions.filter((action) => action.enabled);
   const changes = on.filter((action) => action.effect !== "reads").length;
-  // The press that armed names these counts, so another count, from a switch or another
-  // window, takes the arming back instead of saving a covering the person never read.
-  const key = `${on.length}:${changes}`;
+  // The press that armed names these counts for this connection's actions as the person saw
+  // them, so another count, another actions digest (a tool refresh) or another row takes the
+  // arming back instead of saving a covering the person never read.
+  const seen = integration.actionsRevision;
+  const key = `${integration.id}:${seen ?? ""}:${on.length}:${changes}`;
   const [armedFor, setArmedFor] = useState<string | null>(null);
   const armed = armedFor === key;
   const setArmed = (next: boolean) => setArmedFor(next ? key : null);
@@ -122,16 +124,22 @@ export function EveryAction({
             off={set}
             onBlur={() => rule === "allow" && setArmed(false)}
             onKeyDown={(event) => {
+              // A held Enter or Space repeats; only a distinct press arms or confirms.
+              if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                return;
+              }
               if (event.key === "Escape" && asking) {
                 event.stopPropagation();
                 setArmed(false);
               }
             }}
             onClick={() => {
-              if (rule !== "allow") return onRules(rule);
+              if (rule === "ask") return onRules(rule);
+              if (rule === "reads") return onRules(rule, seen);
               if (!armed) return setArmed(true);
               setArmed(false);
-              onRules("allow");
+              onRules("allow", seen);
             }}
           >
             {label}

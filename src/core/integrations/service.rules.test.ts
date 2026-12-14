@@ -1,4 +1,5 @@
-import { ACTIONS, actionRefusal } from "@shared/actions";
+import { ACTIONS } from "@shared/actions";
+import { createAppTools } from "../pi/appTools";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -20,7 +21,16 @@ const spec = (name: string, effect: IntegrationActionSpec["effect"]): Integratio
   input: z.strictObject({}),
 });
 
-function fixture(options: { editable?: boolean } = {}) {
+function fixture(options: { editable?: boolean; extra?: number } = {}) {
+  const listed = [
+    spec("list_notes", "reads"),
+    spec("search_notes", "reads"),
+    spec("add_note", "changes"),
+    spec("delete_note", "changes"),
+    ...Array.from({ length: options.extra ?? 0 }, (_, index) =>
+      spec(`tool_${index}`, index % 2 ? "reads" : "changes"),
+    ),
+  ];
   const store = new IntegrationSettingsStore(scratchDir("infinitary-every-action-"));
   const notes: IntegrationBinding = {
     kind: "mcp",
@@ -32,12 +42,7 @@ function fixture(options: { editable?: boolean } = {}) {
         account: "sam",
         health: "ok",
         ...(options.editable ? { runs: "notes-mcp --stdio", canEditRuns: true } : {}),
-        actions: [
-          spec("list_notes", "reads"),
-          spec("search_notes", "reads"),
-          spec("add_note", "changes"),
-          spec("delete_note", "changes"),
-        ],
+        actions: listed,
       },
     ],
     check: async () => {},
@@ -72,14 +77,17 @@ function fixture(options: { editable?: boolean } = {}) {
   const revision = () =>
     service.view().integrations.find((row) => row.id === "mcp-notes")?.runsRevision;
   const ref = () => store.connections()["mcp-notes"]!.ref;
-  return { store, service, ruleChanged, rules, revision, ref };
+  /** The roster digest of the row as the view draws it now. */
+  const seen = () =>
+    service.view().integrations.find((row) => row.id === "mcp-notes")?.actionsRevision;
+  return { store, service, ruleChanged, rules, revision, ref, seen, listed };
 }
 
 describe("setting every action of an MCP server at once (issue 496)", () => {
   it("Always allow sets every on action and leaves Off ones off", () => {
-    const { service, store, rules, ref } = fixture();
+    const { service, store, rules, ref, seen } = fixture();
     service.configure("mcp-notes", { actions: { delete_note: false } });
-    service.setRules("mcp-notes", "allow");
+    service.setRules("mcp-notes", "allow", undefined, seen());
     expect(rules()).toEqual({
       list_notes: "allow",
       search_notes: "allow",
@@ -95,8 +103,8 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
   });
 
   it("Asks you clears every approval and keeps Off actions off", () => {
-    const { service, store, rules, ref } = fixture();
-    service.setRules("mcp-notes", "allow");
+    const { service, store, rules, ref, seen } = fixture();
+    service.setRules("mcp-notes", "allow", undefined, seen());
     service.configure("mcp-notes", { actions: { delete_note: false } });
     service.setRules("mcp-notes", "ask");
     expect(rules()).toEqual({
@@ -109,9 +117,9 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
   });
 
   it("reads allows the read-only actions and asks for the rest", () => {
-    const { service, rules } = fixture();
-    service.setRules("mcp-notes", "allow");
-    service.setRules("mcp-notes", "reads");
+    const { service, rules, seen } = fixture();
+    service.setRules("mcp-notes", "allow", undefined, seen());
+    service.setRules("mcp-notes", "reads", undefined, seen());
     expect(rules()).toEqual({
       list_notes: "allow",
       search_notes: "allow",
@@ -121,10 +129,10 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
   });
 
   it("writes the approvals once and tells the app once per press", () => {
-    const { service, store, ruleChanged } = fixture();
+    const { service, store, ruleChanged, seen } = fixture();
     const approvals = vi.spyOn(store, "writeApprovals");
     const marks = vi.spyOn(store, "writeRuleMarks");
-    service.setRules("mcp-notes", "allow");
+    service.setRules("mcp-notes", "allow", undefined, seen());
     expect(approvals).toHaveBeenCalledTimes(1);
     expect(marks).toHaveBeenCalledTimes(1);
     expect(ruleChanged).toHaveBeenCalledTimes(1);
@@ -135,10 +143,10 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
   });
 
   it("renews the rule mark only of an action whose rule changes", () => {
-    const { service, store, ref } = fixture();
-    service.setRules("mcp-notes", "reads");
+    const { service, store, ref, seen } = fixture();
+    service.setRules("mcp-notes", "reads", undefined, seen());
     const before = { ...store.ruleMarks()[ref()] };
-    service.setRules("mcp-notes", "allow");
+    service.setRules("mcp-notes", "allow", undefined, seen());
     const after = store.ruleMarks()[ref()]!;
     expect(after.list_notes).toBe(before.list_notes);
     expect(after.search_notes).toBe(before.search_notes);
@@ -147,28 +155,30 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
   });
 
   it("changes nothing and writes nothing when every on action already has the rule", () => {
-    const { service, store, ruleChanged } = fixture();
-    service.setRules("mcp-notes", "reads");
+    const { service, store, ruleChanged, seen } = fixture();
+    service.setRules("mcp-notes", "reads", undefined, seen());
     const approvals = vi.spyOn(store, "writeApprovals");
     ruleChanged.mockClear();
-    service.setRules("mcp-notes", "reads");
+    service.setRules("mcp-notes", "reads", undefined, seen());
     expect(approvals).not.toHaveBeenCalled();
     expect(ruleChanged).not.toHaveBeenCalled();
   });
 
   it("refuses an Always allow on a stale command revision and saves nothing", () => {
-    const { service, store, rules, revision } = fixture({ editable: true });
-    expect(() => service.setRules("mcp-notes", "allow")).toThrow(/Refresh|reload|update/i);
-    expect(() => service.setRules("mcp-notes", "allow", "0".repeat(64))).toThrow();
+    const { service, store, rules, revision, seen } = fixture({ editable: true });
+    expect(() => service.setRules("mcp-notes", "allow", undefined, seen())).toThrow(
+      /Refresh|reload|update/i,
+    );
+    expect(() => service.setRules("mcp-notes", "allow", "0".repeat(64), seen())).toThrow();
     expect(store.approvals()).toEqual({});
     expect(rules().add_note).toBe("ask");
-    service.setRules("mcp-notes", "allow", revision());
+    service.setRules("mcp-notes", "allow", revision(), seen());
     expect(rules().add_note).toBe("allow");
   });
 
   it("lets Asks you go through on an editable server without a revision", () => {
-    const { service, rules, revision } = fixture({ editable: true });
-    service.setRules("mcp-notes", "allow", revision());
+    const { service, rules, revision, seen } = fixture({ editable: true });
+    service.setRules("mcp-notes", "allow", revision(), seen());
     service.setRules("mcp-notes", "ask");
     expect(rules().list_notes).toBe("ask");
   });
@@ -181,14 +191,78 @@ describe("setting every action of an MCP server at once (issue 496)", () => {
     expect(store.approvals()).toEqual({});
   });
 
-  it("is a captain-only catalog line the first mate cannot run", () => {
+  it("refuses an Always allow of a roster the person did not see and saves nothing", () => {
+    const { service, store, rules, seen, listed, ruleChanged } = fixture();
+    const drawn = seen();
+    // The server lists one more tool after the view was drawn.
+    listed.push(spec("wipe_notes", "changes"));
+    expect(() => service.setRules("mcp-notes", "allow", undefined, drawn)).toThrow(
+      "Notes lists different actions than the ones you saw. Refresh Settings and set them again.",
+    );
+    expect(() => service.setRules("mcp-notes", "reads", undefined, drawn)).toThrow(/different/);
+    expect(() => service.setRules("mcp-notes", "allow")).toThrow(/different/);
+    expect(store.approvals()).toEqual({});
+    expect(store.ruleMarks()).toEqual({});
+    expect(ruleChanged).not.toHaveBeenCalled();
+    expect(rules().wipe_notes).toBe("ask");
+    // Asks you needs no sight of the roster, and the redrawn view allows.
+    service.setRules("mcp-notes", "ask");
+    service.setRules("mcp-notes", "allow", undefined, seen());
+    expect(rules().wipe_notes).toBe("allow");
+  });
+
+  it("draws the roster digest only on an MCP row, from its on actions alone", () => {
+    const { service, seen } = fixture();
+    const view = service.view().integrations;
+    expect(view.find((row) => row.id === "github")?.actionsRevision).toBeUndefined();
+    const all = seen();
+    expect(all).toMatch(/^[0-9a-f]{64}$/);
+    service.configure("mcp-notes", { actions: { delete_note: false } });
+    expect(seen()).not.toBe(all);
+    service.configure("mcp-notes", { actions: { delete_note: true } });
+    expect(seen()).toBe(all);
+  });
+
+  it("reads the approvals a constant number of times however many actions the server lists", () => {
+    // Each pass of the service reads them once (the press, then the rows and views it rebuilds), never once per action.
+    const MOST_READS = 8;
+    const readsFor = (extra: number) => {
+      const { service, store, seen } = fixture({ extra });
+      const drawn = seen();
+      const reads = vi.spyOn(store, "approvals");
+      service.setRules("mcp-notes", "allow", undefined, drawn);
+      const press = reads.mock.calls.length;
+      reads.mockClear();
+      service.view();
+      return { press, view: reads.mock.calls.length };
+    };
+    const small = readsFor(0);
+    const large = readsFor(56);
+    expect(large.press).toBeLessThanOrEqual(MOST_READS);
+    expect(large).toEqual(small);
+  });
+
+  it("is a captain-only line: the first mate's app_change is refused and saves nothing", async () => {
+    const { store, rules } = fixture();
+    const dispatch = vi.fn(async () => {
+      throw new Error("A refused change reaches no request");
+    });
+    const change = createAppTools({
+      dispatch: dispatch as never,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_change");
+    if (!change) throw new Error("Missing app_change");
+    const answer = await change.run({
+      action: "integration-action-rules",
+      value: { id: "mcp-notes", rule: "allow" },
+      evidence: "The captain said to allow every Notes action.",
+    });
+    expect(answer.text).toBe(
+      `This action stays with the captain in Settings. ${ACTIONS["integration-action-rules"].line}`,
+    );
     expect(ACTIONS["integration-action-rules"].tier).toBe("yours");
-    expect(
-      actionRefusal(ACTIONS["integration-action-rules"], {
-        kind: "firstmate",
-        wake: "captain",
-        evidence: "captain asked",
-      }),
-    ).toBe("This action stays with the captain in Settings.");
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(store.approvals()).toEqual({});
+    expect(rules().add_note).toBe("ask");
   });
 });

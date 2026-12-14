@@ -21,7 +21,14 @@ import {
 } from "../../src/shared/integrations";
 import { SLACK_MCP_ADDRESS, SLACK_NAME, SLACK_USER_SCOPES } from "../../src/shared/slack";
 import { serveSignInNotes } from "../helpers/mcpSignInStandIn";
-import { addedNote, NOTES_ADD_TOOL, NOTES_LIST_TITLE, SAMPLE_NOTES } from "../helpers/mcpStandIn";
+import {
+  addedNote,
+  NOTES_ADD_TOOL,
+  NOTES_LATER_TOOL,
+  NOTES_LIST_TITLE,
+  publishNotes,
+  SAMPLE_NOTES,
+} from "../helpers/mcpStandIn";
 import { scratchDir } from "../helpers/scratchDirs";
 import { serveSlack } from "../helpers/slackStandIn";
 import { cardBody } from "./frames";
@@ -1021,5 +1028,178 @@ test("an MCP server's Every action line is reached by Tab, arms on Enter and kee
         tab.locator(`[data-integration-actions="${id}"]`).locator("xpath=.."),
         join(evidence, "every-action-set-after.png"),
       );
+  });
+});
+
+/**
+ * Upstream issue #496, the mixed row: one action Off and one with its own
+ * rule. Each button of the Every action line, by keys, sets what is on and
+ * leaves the Off action Off, Always allow all needs two distinct presses, and
+ * an action's own rule button still works afterwards.
+ */
+test("an MCP server's Every action buttons set the actions that are on, leave Off alone, and keep each action's own button", async () => {
+  const { runs } = notesServer("infinitary-mcp-every-mixed-");
+  launched = await launchApp({});
+  const { app, page } = launched;
+  const { id } = await page.evaluate((server) => window.infinitary.integrations.addMcp(server), {
+    name: MCP_NOTES_NAME,
+    runs,
+  });
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const toggle = tab.locator(`[data-integration-toggle="${id}"]`);
+  await expect(tab.locator(`[data-integration-row="${id}"]`)).toContainText(
+    INTEGRATIONS_MCP_WORDS.connected,
+    { timeout: 30_000 },
+  );
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await pressKey(toggle, "Enter");
+  const line = tab.locator(`[data-integration-every="${id}"]`);
+  const every = (rule: string) => line.locator(`[data-integration-every-rule="${rule}"]`);
+  const own = (name: string) =>
+    tab.locator(`[data-integration-action="${name}"] [data-integration-rule]`);
+  const rulesAre = async (want: Record<string, string>) => {
+    for (const [name, rule] of Object.entries(want))
+      await expect(own(name)).toHaveAttribute("data-integration-rule", rule);
+  };
+
+  await test.step("one action is turned Off by its switch and another gets its own rule", async () => {
+    await pressKey(tab.locator('[data-integration-action="get_note"]').getByRole("switch"), " ");
+    await pressKey(own(NOTES_ADD_TOOL), "Enter");
+    await rulesAre({ list_notes: "ask", get_note: "never", [NOTES_ADD_TOOL]: "allow" });
+  });
+
+  const pressed = (rule: string) => expect(every(rule)).toHaveAttribute("aria-pressed", "true");
+  const view = () => page.evaluate(() => window.infinitary.integrations.list());
+  // An Off action reads Off whatever was saved for it, so read the saved yeses themselves.
+  const offHolds = async () => {
+    await expect(own("get_note")).toHaveAttribute("data-integration-rule", "never");
+    const saved = JSON.parse(
+      readFileSync(
+        join(launched?.userDataDir ?? "", "integrations", "action-approvals.json"),
+        "utf8",
+      ),
+    ) as Record<string, Record<string, string>>;
+    expect(Object.values(saved).flatMap((actions) => Object.keys(actions))).not.toContain(
+      "get_note",
+    );
+  };
+
+  await test.step("Always allow all arms on the first press and saves on a second, Off stays Off", async () => {
+    const before = (await view()).integrations.find((row) => row.id === id)?.actions ?? [];
+    const on = before.filter((action) => action.enabled);
+    await pressKey(every("allow"), "Enter");
+    await expect(line).toContainText(
+      m.settingsIntegrationsEveryAllowArmed({
+        on: on.length,
+        changes: formatNumber(on.filter((action) => action.effect !== "reads").length),
+      }),
+    );
+    // The first press only arms: nothing is saved yet.
+    const armed = (await view()).integrations.find((row) => row.id === id)?.actions;
+    expect(armed?.map((action) => [action.name, action.rule])).toEqual(
+      before.map((action) => [action.name, action.rule]),
+    );
+    await pressKey(every("allow"), "Enter");
+    await pressed("allow");
+    await rulesAre({ list_notes: "allow", get_note: "never", [NOTES_ADD_TOOL]: "allow" });
+    await offHolds();
+  });
+
+  await test.step("Ask for all asks for every action that is on, Off stays Off", async () => {
+    await pressKey(every("ask"), "Enter");
+    await pressed("ask");
+    await rulesAre({ list_notes: "ask", get_note: "never", [NOTES_ADD_TOOL]: "ask" });
+    await offHolds();
+  });
+
+  await test.step("Allow reads, ask for changes allows the read and asks for the change, Off stays Off", async () => {
+    await pressKey(every("reads"), "Enter");
+    await pressed("reads");
+    await rulesAre({ list_notes: "allow", get_note: "never", [NOTES_ADD_TOOL]: "ask" });
+    await offHolds();
+  });
+
+  await test.step("an action's own button still changes its rule after the line was used", async () => {
+    await pressKey(own(NOTES_ADD_TOOL), "Enter");
+    await rulesAre({ list_notes: "allow", get_note: "never", [NOTES_ADD_TOOL]: "allow" });
+    await pressKey(own("list_notes"), "Enter");
+    await rulesAre({ list_notes: "ask", get_note: "never", [NOTES_ADD_TOOL]: "allow" });
+  });
+});
+
+/**
+ * Upstream issue #496: Always allow all covers the actions the person saw. A
+ * server that then lists a new tool and rewords one, which a crewmate's next
+ * call reads, keeps both asking while the untouched action stays allowed.
+ */
+test("after Always allow all, a tool the server adds and one it rewords still ask", async () => {
+  const { notes, runs } = notesServer("infinitary-mcp-every-later-");
+  launched = await launchApp({ withMockProvider: true, scenarios: [mcpNotes] });
+  const { app, page } = launched;
+  const { id } = await page.evaluate((server) => window.infinitary.integrations.addMcp(server), {
+    name: MCP_NOTES_NAME,
+    runs,
+  });
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const toggle = tab.locator(`[data-integration-toggle="${id}"]`);
+  await expect(tab.locator(`[data-integration-row="${id}"]`)).toContainText(
+    INTEGRATIONS_MCP_WORDS.connected,
+    { timeout: 30_000 },
+  );
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await pressKey(toggle, "Enter");
+  const every = tab.locator(
+    `[data-integration-every="${id}"] [data-integration-every-rule="allow"]`,
+  );
+  const ruleOf = async (name: string) =>
+    (await page.evaluate(() => window.infinitary.integrations.list())).integrations
+      .find((row) => row.id === id)
+      ?.actions.find((action) => action.name === name)?.rule;
+
+  await test.step("Always allow all saves every action the person saw", async () => {
+    await pressKey(every, "Enter");
+    await pressKey(every, "Enter");
+    await expect.poll(() => ruleOf(NOTES_ADD_TOOL)).toBe("allow");
+    expect(await ruleOf(MCP_NOTES_ACTION)).toBe("allow");
+    expect(await ruleOf(NOTES_LATER_TOOL)).toBeUndefined();
+  });
+
+  await test.step("the server lists a new tool and rewords add_note, and a crewmate's read refreshes them", async () => {
+    publishNotes(notes, { notes: SAMPLE_NOTES, later: true });
+    await page.keyboard.press("Escape");
+    const title = `${MCP_NOTES_PROMPT_MARKER} after the update`;
+    const input = promptInput(page);
+    await input.click();
+    await input.fill(`${SPAWN_PROMPT_MARKER} ${title}`);
+    await input.press("Enter");
+    // list_notes was allowed before the update, so no card stands between the crewmate and its answer.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async (wanted) => {
+            const row = (await window.infinitary.tasks.board()).tasks.find(
+              (task) => task.title === wanted,
+            );
+            return row ? ((await window.infinitary.tasks.detail(row.id))?.outcome ?? "") : "";
+          }, title),
+        { timeout: 60_000 },
+      )
+      .toContain(MCP_NOTES_REPORT_PREFIX);
+    await expect.poll(() => ruleOf(NOTES_LATER_TOOL), { timeout: 30_000 }).toBe("ask");
+    expect(await ruleOf(NOTES_ADD_TOOL)).toBe("ask");
+    expect(await ruleOf(MCP_NOTES_ACTION)).toBe("allow");
+  });
+
+  await test.step("a crewmate's call to the reworded action raises the app's card", async () => {
+    const input = promptInput(page);
+    await input.click();
+    await input.fill(`${SPAWN_PROMPT_MARKER} ${MCP_NOTES_CHANGE_MARKER}`);
+    await input.press("Enter");
+    const card = await approval(page, integrationApprovalTitle(NOTES_ADD_TOOL, MCP_NOTES_NAME));
+    await pressKey(
+      card.getByRole("button", { name: INTEGRATION_APPROVAL_WORDS.deny, exact: true }),
+      "Enter",
+    );
+    expect(JSON.parse(readFileSync(notes, "utf8")).notes).not.toContain(MCP_NOTES_REMINDER);
   });
 });

@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "24a6fefadada1753"
+    "7f8740ad67561504"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -304,8 +304,12 @@ Mọi thao tác đều bắt đầu ở **Hỏi bạn**, kể cả thao tác đ�
 Nhấn vào quy tắc của nó để chuyển giữa **Hỏi bạn** và **Luôn cho phép**, mà trên hàng Google hiển thị là **Google hỏi**.
 Chỉ bạn mới có thể thay đổi một quy tắc.
 Trên hàng đang mở của một máy chủ MCP, dòng **Mọi thao tác** đặt quy tắc cho tất cả thao tác đang bật cùng một lúc: **Luôn cho phép tất cả**, **Hỏi cho tất cả** hoặc **Cho phép đọc, hỏi khi thay đổi**.
-**Hỏi cho tất cả** và **Cho phép đọc, hỏi khi thay đổi** được lưu ngay; mục sau đặt **Luôn cho phép** cho các thao tác mà chính máy chủ đánh dấu chỉ đọc và **Hỏi bạn** cho phần còn lại.
-**Luôn cho phép tất cả** trước tiên cho biết nó bao gồm bao nhiêu thao tác và bao nhiêu trong số đó thay đổi hoặc gửi, rồi lưu khi bạn nhấn lần nữa.
+**Hỏi cho tất cả** và **Cho phép đọc, hỏi khi thay đổi** được lưu ngay.
+**Cho phép đọc, hỏi khi thay đổi** đặt **Luôn cho phép** cho các thao tác được liệt kê là **đọc** và **Hỏi bạn** cho phần còn lại.
+Với hầu hết máy chủ MCP, kể cả Notion, Linear và Atlassian, một thao tác là thao tác đọc khi chính máy chủ đánh dấu nó chỉ đọc, nên lựa chọn này tin vào lời máy chủ; với Slack, danh sách riêng của Infinitary quyết định, và **Đọc một tài nguyên** luôn là thao tác đọc.
+**Luôn cho phép tất cả** trước tiên cho biết nó bao gồm bao nhiêu thao tác và bao nhiêu trong số đó thay đổi hoặc gửi, rồi lưu khi bạn nhấn lần nữa; giữ phím chỉ chuẩn bị nó, nên cần hai lần nhấn riêng biệt.
+**Luôn cho phép tất cả** và **Cho phép đọc, hỏi khi thay đổi** áp dụng cho các thao tác bạn đã thấy, và bị từ chối mà không lưu gì nếu các thao tác của máy chủ đã đổi kể từ khi hàng được vẽ.
+**Hoạt động** nêu tên máy chủ và lựa chọn.
 Các thao tác đang tắt được giữ nguyên, và quy tắc riêng của từng thao tác vẫn do bạn đổi sau đó.
 Thao tác mà máy chủ thêm hoặc viết lại về sau vẫn hỏi bạn trước.
 Dưới một thao tác, mỗi nơi bạn đã chọn **Luôn cho phép tại đây** có một nút **Gỡ bỏ**, và các tác vụ đang mở mà bạn đã chọn **Cho phép trong tác vụ này** được liệt kê theo tác vụ.

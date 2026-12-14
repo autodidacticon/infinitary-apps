@@ -374,10 +374,12 @@ export const integrationLines = {
     value: z.strictObject({
       id: integrationIdSchema,
       rule: z.enum(["allow", "ask", "reads"]),
+      /** The row's `actionsRevision` from the view the captain saw. */
+      seen: z.string().length(64).optional(),
     }),
     // i18n-exempt: instructions served to the first mate.
     line: "Only the captain sets every action of an MCP server at once, in Settings.",
-    toRequest: (v) => [v.id, v.rule],
+    toRequest: (v) => (v.seen === undefined ? [v.id, v.rule] : [v.id, v.rule, undefined, v.seen]),
     // Never what an MCP server runs or the inbox's door: Settings alone shows them (INF-5339).
     readValue: (c) => ({
       integrations: (c as IntegrationsView).integrations.map((row) => ({
@@ -386,9 +388,22 @@ export const integrationLines = {
         rules: row.actions.map(({ name, rule }) => ({ name, rule })),
       })),
     }),
+    // The trail names the server and the choice, and only where an on action's rule moved.
+    trailOf: ([id, rule], result, before) => {
+      const row = (result as IntegrationsView).integrations.find((entry) => entry.id === id);
+      const old = (before as IntegrationsView).integrations.find((entry) => entry.id === id);
+      const moved = row?.actions.some(
+        (action) =>
+          action.enabled &&
+          old?.actions.find((prior) => prior.name === action.name)?.rule !== action.rule,
+      );
+      return row && moved ? { id: row.name, rule } : null;
+    },
     // i18n-exempt: the action trail's outcome line, English as the first mate reads it.
     done: (v) =>
-      `Set ${v.rule === "reads" ? "reads to Always allow and the rest to Asks you" : v.rule === "allow" ? "every action to Always allow" : "every action to Asks you"} on ${v.id}`,
+      v.rule === "reads"
+        ? `Set ${v.id}'s on actions that only read to Always allow and the rest to Asks you`
+        : `Set ${v.id}'s on actions to ${v.rule === "allow" ? "Always allow" : "Asks you"}`,
   },
   "forge-commit-identity": {
     area: "projects",

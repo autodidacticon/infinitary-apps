@@ -1498,6 +1498,7 @@ export type FirstmateApi = {
       id: string,
       rule: "allow" | "ask" | "reads",
       expected?: string,
+      seen?: string,
     ) => Promise<IntegrationsView>;
     /** Always allow here's saved places and open tasks' yeses (INF-7339 piece 2). */
     places: () => Promise<IntegrationPlacesView>;
