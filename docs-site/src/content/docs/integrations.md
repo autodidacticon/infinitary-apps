@@ -270,6 +270,11 @@ An open row lists each action with what it does: **reads**, **changes** or **sen
 Every action starts at **Asks you**, reads included, except Google's reads and changes, which start at **Google asks**.
 Press its rule to switch between **Asks you** and **Always allowed**, which reads **Google asks** on Google's row.
 Only you can change a rule.
+On an MCP server's open row, the **Every action** line sets the rule of all its actions that are on at once: **Always allow all**, **Ask for all** or **Allow reads, ask for changes**.
+**Ask for all** and **Allow reads, ask for changes** save at once; the second sets **Always allowed** on the actions the server itself marks as read-only and **Asks you** on the rest.
+**Always allow all** first says how many actions it covers and how many of them change or send, and saves when you press it again.
+Actions that are off are left alone, and each action's own rule stays yours to change afterwards.
+An action the server adds or rewrites later still asks you first.
 Under an action, each place you chose **Always allow here** for has a **Remove** button, and the open tasks you chose **Allow for this task** for are listed by task.
 The switch beside an action turns it off, and then nobody can run it.
 

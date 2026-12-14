@@ -5739,6 +5739,13 @@ settingsIntegrationsConnectionsLead
 settingsIntegrationsConnectionsTitle		
 settingsIntegrationsCopying		
 settingsIntegrationsData		
+settingsIntegrationsEveryAllow		
+settingsIntegrationsEveryAllowArmed	changes,on	on
+settingsIntegrationsEveryAsk		
+settingsIntegrationsEveryGroup	name	
+settingsIntegrationsEveryLabel		
+settingsIntegrationsEveryReads		
+settingsIntegrationsEverySet		
 settingsIntegrationsHomeLine	count,hosts	count
 settingsIntegrationsHomeLineNone		
 settingsIntegrationsIntro		

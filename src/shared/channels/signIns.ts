@@ -508,6 +508,17 @@ export const signInChannels = {
     ]),
     response: integrationsViewSchema,
   },
+  "inf:integrations:rules": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([
+      integrationIdSchema,
+      z.enum(["allow", "ask", "reads"]),
+      z.string().length(64).optional(),
+    ]),
+    response: integrationsViewSchema,
+  },
   // Always allow here's saved places and open tasks' yeses (INF-7339 piece
   // 2), read apart from the integrations view, and the captain's Remove on
   // one place, which answers the list without it.

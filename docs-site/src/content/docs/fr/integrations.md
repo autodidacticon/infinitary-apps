@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "505f8c1832278ac2"
+    "24a6fefadada1753"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -303,6 +303,11 @@ Une ligne ouverte liste chaque action avec ce qu’elle fait : **lit**, **modif
 Chaque action commence sur **Vous demande**, y compris les lectures, sauf les lectures et les modifications de Google, qui commencent sur **Google demande**.
 Appuyez sur sa règle pour passer de **Vous demande** à **Toujours autorisée**, et inversement ; sur la ligne Google, **Toujours autorisée** se lit **Google demande**.
 Vous seul pouvez changer une règle.
+Sur la ligne ouverte d’un serveur MCP, la ligne **Toutes les actions** règle d’un coup la règle de toutes ses actions activées : **Toujours autoriser toutes**, **Demander pour toutes** ou **Autoriser les lectures, demander pour les modifications**.
+**Demander pour toutes** et **Autoriser les lectures, demander pour les modifications** s’enregistrent aussitôt ; la seconde met **Toujours autorisée** sur les actions que le serveur marque lui-même comme en lecture seule et **Vous demande** sur les autres.
+**Toujours autoriser toutes** indique d’abord combien d’actions elle couvre et combien d’entre elles modifient ou envoient, puis s’enregistre quand vous appuyez de nouveau.
+Les actions désactivées sont laissées telles quelles, et la règle propre à chaque action reste à vous de la changer ensuite.
+Une action que le serveur ajoute ou réécrit plus tard vous demande toujours d’abord.
 Sous une action, chaque endroit pour lequel vous avez choisi **Toujours autoriser ici** a un bouton **Retirer**, et les tâches ouvertes pour lesquelles vous avez choisi **Autoriser pour cette tâche** sont listées par tâche.
 L’interrupteur à côté d’une action la désactive, et plus personne ne peut alors l’exécuter.
 

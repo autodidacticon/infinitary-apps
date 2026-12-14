@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "Conexões";
 "settingsIntegrationsCopying" = "Copiando...";
 "settingsIntegrationsData" = "Dados";
+"settingsIntegrationsEveryAllow" = "Sempre permitir todas";
+"settingsIntegrationsEveryAsk" = "Perguntar em todas";
+"settingsIntegrationsEveryGroup" = "Todas as ações de %1$@";
+"settingsIntegrationsEveryLabel" = "Todas as ações";
+"settingsIntegrationsEveryReads" = "Permitir leituras, perguntar sobre mudanças";
+"settingsIntegrationsEverySet" = "Já definido";
 "settingsIntegrationsHomeLineNone" = "O computador do imediato.";
 "settingsIntegrationsIntro" = "O que seu imediato e sua tripulação alcançam fora dos seus projetos, e como cada computador chega aonde seus projetos ficam.";
 "settingsIntegrationsMcpAdd" = "Servidor MCP";

@@ -57,7 +57,7 @@ import {
 import { launchSecrets } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { showCard, shownCard } from "./stack";
-import { pressKey, runFromSearch, typeInto, untilFocused } from "./windowKeys";
+import { focusOn, pressKey, runFromSearch, typeInto, untilFocused } from "./windowKeys";
 
 /**
  * An MCP server as an integration (INF-781; the captain's "a MCP server
@@ -942,4 +942,84 @@ test("Slack connects through the team's own app from its setup by keys, and the 
     launched = undefined;
     await slack.close();
   }
+});
+
+/**
+ * Upstream issue #496 (the captain's ask to set every action of an MCP server
+ * at once): the Every action line over an open row's actions is reached by
+ * Tab, Always allow all arms on Enter and names what it covers, Escape takes
+ * the arming back, a second Enter saves every action's rule, and the focus
+ * stays on the button.
+ */
+test("an MCP server's Every action line is reached by Tab, arms on Enter and keeps focus", async () => {
+  const { runs } = notesServer("infinitary-mcp-every-");
+  launched = await launchApp({});
+  const { app, page } = launched;
+  const { id } = await page.evaluate((server) => window.infinitary.integrations.addMcp(server), {
+    name: MCP_NOTES_NAME,
+    runs,
+  });
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const toggle = tab.locator(`[data-integration-toggle="${id}"]`);
+  await expect(tab.locator(`[data-integration-row="${id}"]`)).toContainText(
+    INTEGRATIONS_MCP_WORDS.connected,
+    { timeout: 30_000 },
+  );
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await pressKey(toggle, "Enter");
+  const line = tab.locator(`[data-integration-every="${id}"]`);
+  const allow = line.locator('[data-integration-every-rule="allow"]');
+  const view = () => page.evaluate(() => window.infinitary.integrations.list());
+  const actions = (await view()).integrations.find((row) => row.id === id)?.actions ?? [];
+  const covered = {
+    on: actions.length,
+    changes: formatNumber(actions.filter((action) => action.effect !== "reads").length),
+  };
+  const rules = async () =>
+    (await view()).integrations.find((row) => row.id === id)?.actions.map((a) => a.rule);
+
+  await test.step("Tab from the row reaches the line's buttons in order", async () => {
+    await focusOn(toggle);
+    for (
+      let step = 0;
+      step < 12 && !(await allow.evaluate((el) => el === document.activeElement));
+      step++
+    )
+      await page.keyboard.press("Tab");
+    await untilFocused(allow);
+    await page.keyboard.press("Tab");
+    await untilFocused(line.locator('[data-integration-every-rule="ask"]'));
+    await page.keyboard.press("Tab");
+    await untilFocused(line.locator('[data-integration-every-rule="reads"]'));
+  });
+
+  await test.step("Enter arms and names what it covers; Escape takes it back and saves nothing", async () => {
+    await pressKey(allow, "Enter");
+    await expect(line).toContainText(m.settingsIntegrationsEveryAllowArmed(covered));
+    await untilFocused(allow);
+    const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+    if (evidence)
+      await regionShot(
+        tab.locator(`[data-integration-actions="${id}"]`).locator("xpath=.."),
+        join(evidence, "every-action-armed-after.png"),
+      );
+    await page.keyboard.press("Escape");
+    await expect(line.locator("[role=status]")).toHaveCount(0);
+    await untilFocused(allow);
+    expect(await rules()).toEqual(actions.map(() => "ask"));
+  });
+
+  await test.step("a second Enter saves every action and the focus stays", async () => {
+    await pressKey(allow, "Enter");
+    await pressKey(allow, "Enter");
+    await expect.poll(rules).toEqual(actions.map(() => "allow"));
+    await expect(allow).toHaveAttribute("aria-pressed", "true");
+    await untilFocused(allow);
+    const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+    if (evidence)
+      await regionShot(
+        tab.locator(`[data-integration-actions="${id}"]`).locator("xpath=.."),
+        join(evidence, "every-action-set-after.png"),
+      );
+  });
 });

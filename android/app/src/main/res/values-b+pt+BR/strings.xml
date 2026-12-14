@@ -6623,6 +6623,17 @@
     <string name="settingsIntegrationsConnectionsTitle">Conexões</string>
     <string name="settingsIntegrationsCopying">Copiando...</string>
     <string name="settingsIntegrationsData">Dados</string>
+    <string name="settingsIntegrationsEveryAllow">Sempre permitir todas</string>
+    <plurals name="settingsIntegrationsEveryAllowArmed">
+        <item quantity="one">Sempre permitir %2$s ação? %1$s mudam ou enviam. Toque de novo para salvar.</item>
+        <item quantity="many">Sempre permitir %2$s de ações? %1$s mudam ou enviam. Toque de novo para salvar.</item>
+        <item quantity="other">Sempre permitir %2$s ações? %1$s mudam ou enviam. Toque de novo para salvar.</item>
+    </plurals>
+    <string name="settingsIntegrationsEveryAsk">Perguntar em todas</string>
+    <string name="settingsIntegrationsEveryGroup">Todas as ações de %1$s</string>
+    <string name="settingsIntegrationsEveryLabel">Todas as ações</string>
+    <string name="settingsIntegrationsEveryReads">Permitir leituras, perguntar sobre mudanças</string>
+    <string name="settingsIntegrationsEverySet">Já definido</string>
     <plurals name="settingsIntegrationsHomeLine">
         <item quantity="one">O computador do imediato. Seu imediato e sua tripulação em todos os computadores chegam ao %2$s por este login.</item>
         <item quantity="many">O computador do imediato. Seu imediato e sua tripulação em todos os computadores chegam a %2$s por estes logins.</item>

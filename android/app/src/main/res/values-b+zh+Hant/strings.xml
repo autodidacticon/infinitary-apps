@@ -6183,6 +6183,15 @@
     <string name="settingsIntegrationsConnectionsTitle">連線</string>
     <string name="settingsIntegrationsCopying">複製中…</string>
     <string name="settingsIntegrationsData">資料</string>
+    <string name="settingsIntegrationsEveryAllow">全部一律允許</string>
+    <plurals name="settingsIntegrationsEveryAllowArmed">
+        <item quantity="other">要一律允許 %2$s 個動作嗎？其中 %1$s 個會變更或傳送。再按一次即可儲存。</item>
+    </plurals>
+    <string name="settingsIntegrationsEveryAsk">全部詢問</string>
+    <string name="settingsIntegrationsEveryGroup">%1$s 的所有動作</string>
+    <string name="settingsIntegrationsEveryLabel">所有動作</string>
+    <string name="settingsIntegrationsEveryReads">允許讀取，變更時詢問</string>
+    <string name="settingsIntegrationsEverySet">已設定</string>
     <plurals name="settingsIntegrationsHomeLine">
         <item quantity="other">大副所在的電腦。每台電腦上的大副和船員都透過這裡的登入存取 %2$s。</item>
     </plurals>

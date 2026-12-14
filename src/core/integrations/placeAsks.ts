@@ -36,8 +36,18 @@ export function chooseAsks(
   spec: IntegrationActionSpec,
   asks: boolean,
 ): void {
+  chooseManyAsks(store, row, [spec], asks);
+}
+
+/** `chooseAsks` for several actions with one write of the record. */
+export function chooseManyAsks(
+  store: IntegrationSettingsStore,
+  row: PlaceRow,
+  specs: readonly IntegrationActionSpec[],
+  asks: boolean,
+): void {
   const effects = row.binding.asksItself?.effects;
-  if (!effects?.includes(spec.effect)) return;
+  if (!effects) return;
   const read = store.chosenAsks();
   const all = read ?? {};
   // An unreadable record asks before every such action, so rewriting it keeps them all asking.
@@ -48,9 +58,15 @@ export function chooseAsks(
           .filter((action) => effects.includes(action.effect))
           .map((action) => action.name),
   );
-  if (read && names.has(spec.name) === asks) return;
-  if (asks) names.add(spec.name);
-  else names.delete(spec.name);
+  let moved = false;
+  for (const spec of specs) {
+    if (!effects.includes(spec.effect)) continue;
+    if (read && names.has(spec.name) === asks) continue;
+    moved = true;
+    if (asks) names.add(spec.name);
+    else names.delete(spec.name);
+  }
+  if (!moved) return;
   if (names.size > 0) all[row.ref] = [...names].sort();
   else delete all[row.ref];
   store.writeChosenAsks(all);

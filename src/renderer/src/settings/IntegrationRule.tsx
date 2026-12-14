@@ -1,9 +1,11 @@
+import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
   INTEGRATION_RULE_WORDS,
   type IntegrationActionView,
   type IntegrationView,
 } from "@shared/integrations";
+import { useState } from "react";
 import { Button } from "../design";
 
 /**
@@ -57,5 +59,93 @@ export function ActionRule({
     >
       {words}
     </Button>
+  );
+}
+
+export type EveryRule = "allow" | "ask" | "reads";
+
+/** Whether an on action already holds what a button of the Every action line sets. */
+function holds(action: IntegrationActionView, rule: EveryRule): boolean {
+  if (rule === "reads") return action.rule === (action.effect === "reads" ? "allow" : "ask");
+  return action.rule === rule;
+}
+
+/**
+ * The line over an open MCP server's actions (issue 496): one press sets every
+ * action that is on, and Off actions stay as they are. Always allow all asks
+ * twice, since it lets every on action run, changes and sends included, with
+ * no question: the first press names how many it covers and how many of them
+ * change or send, and Escape, or the focus leaving, takes it back.
+ */
+export function EveryAction({
+  integration,
+  onRules,
+}: {
+  integration: IntegrationView;
+  onRules: (rule: EveryRule) => void;
+}) {
+  const on = integration.actions.filter((action) => action.enabled);
+  const changes = on.filter((action) => action.effect !== "reads").length;
+  // The press that armed names these counts, so another count, from a switch or another
+  // window, takes the arming back instead of saving a covering the person never read.
+  const key = `${on.length}:${changes}`;
+  const [armedFor, setArmedFor] = useState<string | null>(null);
+  const armed = armedFor === key;
+  const setArmed = (next: boolean) => setArmedFor(next ? key : null);
+  if (integration.kind !== "mcp" || integration.actions.length === 0) return null;
+  const none = on.length === 0;
+  const choices: { rule: EveryRule; label: string }[] = [
+    { rule: "allow", label: m.settingsIntegrationsEveryAllow() },
+    { rule: "ask", label: m.settingsIntegrationsEveryAsk() },
+    { rule: "reads", label: m.settingsIntegrationsEveryReads() },
+  ];
+  return (
+    <fieldset
+      className="fm-integrations-every"
+      aria-label={m.settingsIntegrationsEveryGroup({ name: integration.name })}
+      data-integration-every={integration.id}
+    >
+      <span className="fm-integrations-every-label">{m.settingsIntegrationsEveryLabel()}</span>
+      {choices.map(({ rule, label }) => {
+        const set = !none && on.every((action) => holds(action, rule));
+        const asking = rule === "allow" && armed && !set;
+        return (
+          <Button
+            key={rule}
+            variant="ghost"
+            size="sm"
+            className="fm-integration-rule fm-integrations-every-button"
+            data-integration-every-rule={rule}
+            data-armed={asking || undefined}
+            aria-pressed={set}
+            disabled={none}
+            off={set}
+            onBlur={() => rule === "allow" && setArmed(false)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && asking) {
+                event.stopPropagation();
+                setArmed(false);
+              }
+            }}
+            onClick={() => {
+              if (rule !== "allow") return onRules(rule);
+              if (!armed) return setArmed(true);
+              setArmed(false);
+              onRules("allow");
+            }}
+          >
+            {label}
+            {set && (
+              <span className="fm-integrations-every-set">{m.settingsIntegrationsEverySet()}</span>
+            )}
+          </Button>
+        );
+      })}
+      {armed && (
+        <span className="fm-integrations-every-armed" role="status">
+          {m.settingsIntegrationsEveryAllowArmed({ on: on.length, changes: formatNumber(changes) })}
+        </span>
+      )}
+    </fieldset>
   );
 }

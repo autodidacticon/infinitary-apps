@@ -69,7 +69,7 @@ import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./k
 import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
 import { FIRSTMATE_READER } from "./outsideReads";
-import { chooseAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
+import { chooseAsks, chooseManyAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
 import { IntegrationPlaceKeeps } from "./placeKeeps";
 import {
   READER_INTEGRATION_ANSWER_MAX,
@@ -1081,10 +1081,42 @@ Do not repeat this call; read ${name} to check what happened first.`
     return this.yeses.ruleAllows(row.ref, spec, reads) || placeAsks(reads, row, spec);
   }
 
+  /** The captain saved Always allow for this action as it now reads. */
+  private granted(row: Row, spec: IntegrationActionSpec): boolean {
+    return this.options.store.approvals()[row.ref]?.[spec.name] === actionSignature(spec);
+  }
+
   private grant(row: Row, spec: IntegrationActionSpec, allowed: boolean): IntegrationsView {
-    writeRules(this.options.store, row.ref, [spec], allowed);
-    if (allowed) chooseAsks(this.options.store, row, spec, false);
+    this.grantMany(row, [{ spec, allowed }]);
     return this.changed();
+  }
+
+  /** Each record is written once whatever the count; `changed` is the caller's. */
+  private grantMany(
+    row: Row,
+    moves: readonly { spec: IntegrationActionSpec; allowed: boolean }[],
+  ): void {
+    const all = this.options.store.approvals();
+    const actions = all[row.ref] ?? {};
+    for (const { spec, allowed } of moves) {
+      if (allowed) actions[spec.name] = actionSignature(spec);
+      else delete actions[spec.name];
+    }
+    if (Object.keys(actions).length) all[row.ref] = actions;
+    else delete all[row.ref];
+    this.options.store.writeApprovals(all);
+    chooseManyAsks(
+      this.options.store,
+      row,
+      moves.filter(({ allowed }) => allowed).map(({ spec }) => spec),
+      false,
+    );
+    // Any change of the rule or the switch ends Allow for the rest of this task (INF-2993).
+    const marks = this.options.store.ruleMarks();
+    const renewed = { ...(marks[row.ref] ?? {}) };
+    for (const { spec } of moves) renewed[spec.name] = randomUUID();
+    marks[row.ref] = renewed;
+    this.options.store.writeRuleMarks(marks);
   }
 
   /**
@@ -1107,6 +1139,41 @@ Do not repeat this call; read ${name} to check what happened first.`
     // Kept before the grant goes, so no reading between them finds the place asking.
     if (!allowed) chooseAsks(this.options.store, row, spec, true);
     const view = this.grant(row, spec, allowed);
+    this.options.ruleChanged?.();
+    return view;
+  }
+
+  /**
+   * Every on action of an MCP server at once (issue 496): Always allow, Asks
+   * you, or Always allow for reads and Asks you for the rest. Off actions stay
+   * Off, and an action already at the rule keeps its rule mark.
+   */
+  setRules(id: string, rule: "allow" | "ask" | "reads", expected?: string): IntegrationsView {
+    const row = this.byId(id);
+    if (row.binding.kind !== "mcp")
+      // i18n-exempt: Settings draws the line only on an MCP row, so this answer reaches an agent or a script
+      throw new IntegrationRefusal(
+        `${this.viewOf(row).name} is not an MCP server, so its actions are set one by one.`,
+      );
+    const off = new Set(row.settings.off ?? []);
+    const moves = row.connection.actions
+      .filter((spec) => !off.has(spec.name))
+      .map((spec) => ({
+        spec,
+        allowed: rule === "allow" || (rule === "reads" && spec.effect === "reads"),
+      }))
+      .filter(({ spec, allowed }) => this.granted(row, spec) !== allowed);
+    if (moves.length === 0) return this.view();
+    if (moves.some(({ allowed }) => allowed)) checkGrant(row, expected);
+    // Kept before the grant goes, so no reading between them finds the place asking.
+    chooseManyAsks(
+      this.options.store,
+      row,
+      moves.filter(({ allowed }) => !allowed).map(({ spec }) => spec),
+      true,
+    );
+    this.grantMany(row, moves);
+    const view = this.changed();
     this.options.ruleChanged?.();
     return view;
   }

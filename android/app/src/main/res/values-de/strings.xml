@@ -6403,6 +6403,16 @@
     <string name="settingsIntegrationsConnectionsTitle">Verbindungen</string>
     <string name="settingsIntegrationsCopying">Wird kopiert ...</string>
     <string name="settingsIntegrationsData">Daten</string>
+    <string name="settingsIntegrationsEveryAllow">Alle immer erlauben</string>
+    <plurals name="settingsIntegrationsEveryAllowArmed">
+        <item quantity="one">%2$s Aktion immer erlauben? %1$s davon ändern oder senden. Zum Speichern erneut drücken.</item>
+        <item quantity="other">%2$s Aktionen immer erlauben? %1$s davon ändern oder senden. Zum Speichern erneut drücken.</item>
+    </plurals>
+    <string name="settingsIntegrationsEveryAsk">Bei allen fragen</string>
+    <string name="settingsIntegrationsEveryGroup">Jede Aktion von %1$s</string>
+    <string name="settingsIntegrationsEveryLabel">Jede Aktion</string>
+    <string name="settingsIntegrationsEveryReads">Lesen erlauben, bei Änderungen fragen</string>
+    <string name="settingsIntegrationsEverySet">Schon gesetzt</string>
     <plurals name="settingsIntegrationsHomeLine">
         <item quantity="one">Der Computer des ersten Offiziers. Dein erster Offizier und deine Crew auf jedem Computer erreichen %2$s über diese Anmeldung.</item>
         <item quantity="other">Der Computer des ersten Offiziers. Dein erster Offizier und deine Crew auf jedem Computer erreichen %2$s über diese Anmeldungen.</item>

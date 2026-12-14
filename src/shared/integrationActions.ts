@@ -366,6 +366,30 @@ export const integrationLines = {
     done: (v) =>
       `Changed approval for ${v.name}'s ${v.action} to ${INTEGRATION_RULE_WORDS[v.rule as IntegrationRule]}`,
   },
+  "integration-action-rules": {
+    area: "integrations",
+    tier: "yours",
+    change: "inf:integrations:rules",
+    current: "inf:integrations:list",
+    value: z.strictObject({
+      id: integrationIdSchema,
+      rule: z.enum(["allow", "ask", "reads"]),
+    }),
+    // i18n-exempt: instructions served to the first mate.
+    line: "Only the captain sets every action of an MCP server at once, in Settings.",
+    toRequest: (v) => [v.id, v.rule],
+    // Never what an MCP server runs or the inbox's door: Settings alone shows them (INF-5339).
+    readValue: (c) => ({
+      integrations: (c as IntegrationsView).integrations.map((row) => ({
+        id: row.id,
+        name: row.name,
+        rules: row.actions.map(({ name, rule }) => ({ name, rule })),
+      })),
+    }),
+    // i18n-exempt: the action trail's outcome line, English as the first mate reads it.
+    done: (v) =>
+      `Set ${v.rule === "reads" ? "reads to Always allow and the rest to Asks you" : v.rule === "allow" ? "every action to Always allow" : "every action to Asks you"} on ${v.id}`,
+  },
   "forge-commit-identity": {
     area: "projects",
     tier: "own-words",

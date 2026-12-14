@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "연결";
 "settingsIntegrationsCopying" = "복사 중...";
 "settingsIntegrationsData" = "데이터";
+"settingsIntegrationsEveryAllow" = "모두 항상 허용";
+"settingsIntegrationsEveryAsk" = "모두 매번 물어봄";
+"settingsIntegrationsEveryGroup" = "%1$@의 모든 동작";
+"settingsIntegrationsEveryLabel" = "모든 동작";
+"settingsIntegrationsEveryReads" = "읽기는 허용, 변경은 물어봄";
+"settingsIntegrationsEverySet" = "이미 설정됨";
 "settingsIntegrationsHomeLineNone" = "일등항해사의 컴퓨터예요.";
 "settingsIntegrationsIntro" = "일등항해사와 선원들이 프로젝트 밖에서 닿을 수 있는 곳, 그리고 각 컴퓨터가 프로젝트가 있는 곳에 닿는 방법이에요.";
 "settingsIntegrationsMcpAdd" = "MCP 서버";

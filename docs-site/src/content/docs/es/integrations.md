@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "505f8c1832278ac2"
+    "24a6fefadada1753"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -303,6 +303,11 @@ Una fila abierta enumera cada acción con lo que hace: **lee**, **cambia** o **e
 Cada acción empieza en **Te pregunta**, incluidas las lecturas, salvo las lecturas y los cambios de Google, que empiezan en **Pregunta Google**.
 Presiona su regla para alternar entre **Te pregunta** y **Siempre permitida**, que en la fila de Google se lee **Pregunta Google**.
 Solo tú puedes cambiar una regla.
+En la fila abierta de un servidor MCP, la línea **Todas las acciones** fija a la vez la regla de todas sus acciones activadas: **Permitir siempre todas**, **Preguntar en todas** o **Permitir lecturas, preguntar por cambios**.
+**Preguntar en todas** y **Permitir lecturas, preguntar por cambios** se guardan al instante; la segunda pone **Siempre permitida** en las acciones que el propio servidor marca como de solo lectura y **Te pregunta** en el resto.
+**Permitir siempre todas** dice primero cuántas acciones abarca y cuántas de ellas cambian o envían, y se guarda cuando lo presionas de nuevo.
+Las acciones desactivadas no se tocan, y la regla propia de cada acción sigue siendo tuya para cambiarla después.
+Una acción que el servidor añada o reescriba más tarde te sigue preguntando primero.
 Bajo una acción, cada lugar para el que elegiste **Permitir siempre aquí** tiene un botón **Quitar**, y las tareas abiertas para las que elegiste **Permitir para esta tarea** aparecen por tarea.
 El interruptor junto a una acción la desactiva, y entonces nadie puede ejecutarla.
 

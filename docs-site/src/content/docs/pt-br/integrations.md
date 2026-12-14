@@ -21,7 +21,7 @@ source:
   "#a-server-that-needs-an-app-of-your-own":
     "91b5c7e04d4e1cba"
   "#what-each-action-may-do-without-asking-you":
-    "505f8c1832278ac2"
+    "24a6fefadada1753"
   "#a-crewmate-that-reads-words-anyone-can-write":
     "0e9db82c221cf93e"
   "#what-an-integration-can-tell":
@@ -303,6 +303,11 @@ Uma linha aberta lista cada ação com o que ela faz: **lê**, **altera** ou **e
 Toda ação começa em **Pergunta a você**, inclusive as leituras, exceto as leituras e alterações do Google, que começam em **Google pergunta**.
 Aperte a regra dela para alternar entre **Pergunta a você** e **Sempre permitida**, que na linha do Google aparece como **Google pergunta**.
 Só você pode mudar uma regra.
+Na linha aberta de um servidor MCP, a linha **Todas as ações** define de uma vez a regra de todas as ações ativadas: **Sempre permitir todas**, **Perguntar em todas** ou **Permitir leituras, perguntar sobre mudanças**.
+**Perguntar em todas** e **Permitir leituras, perguntar sobre mudanças** salvam na hora; a segunda põe **Sempre permitida** nas ações que o próprio servidor marca como somente leitura e **Pergunta a você** nas demais.
+**Sempre permitir todas** diz primeiro quantas ações abrange e quantas delas mudam ou enviam, e salva quando você aperta de novo.
+As ações desativadas ficam como estão, e a regra própria de cada ação continua sendo sua para mudar depois.
+Uma ação que o servidor adicionar ou reescrever depois ainda pergunta a você primeiro.
 Sob uma ação, cada lugar para o qual você escolheu **Sempre permitir aqui** tem um botão **Remover**, e as tarefas abertas para as quais você escolheu **Permitir nesta tarefa** aparecem por tarefa.
 A chave ao lado de uma ação a desativa, e aí ninguém pode executá-la.
 

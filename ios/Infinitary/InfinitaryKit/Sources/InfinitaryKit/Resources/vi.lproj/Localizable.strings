@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "Kết nối";
 "settingsIntegrationsCopying" = "Đang sao chép…";
 "settingsIntegrationsData" = "Dữ liệu";
+"settingsIntegrationsEveryAllow" = "Luôn cho phép tất cả";
+"settingsIntegrationsEveryAsk" = "Hỏi cho tất cả";
+"settingsIntegrationsEveryGroup" = "Mọi thao tác của %1$@";
+"settingsIntegrationsEveryLabel" = "Mọi thao tác";
+"settingsIntegrationsEveryReads" = "Cho phép đọc, hỏi khi thay đổi";
+"settingsIntegrationsEverySet" = "Đã đặt";
 "settingsIntegrationsHomeLineNone" = "Máy tính của thuyền phó.";
 "settingsIntegrationsIntro" = "Những nơi thuyền phó và thủy thủ đoàn truy cập bên ngoài các dự án của bạn, và cách mỗi máy tính truy cập nơi lưu trữ dự án.";
 "settingsIntegrationsMcpAdd" = "Máy chủ MCP";

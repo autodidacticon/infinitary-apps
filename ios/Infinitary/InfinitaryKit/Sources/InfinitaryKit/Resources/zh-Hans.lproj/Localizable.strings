@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "连接";
 "settingsIntegrationsCopying" = "正在复制...";
 "settingsIntegrationsData" = "数据";
+"settingsIntegrationsEveryAllow" = "全部始终允许";
+"settingsIntegrationsEveryAsk" = "全部询问";
+"settingsIntegrationsEveryGroup" = "%1$@ 的所有操作";
+"settingsIntegrationsEveryLabel" = "所有操作";
+"settingsIntegrationsEveryReads" = "允许读取，更改时询问";
+"settingsIntegrationsEverySet" = "已设置";
 "settingsIntegrationsHomeLineNone" = "大副所在的电脑。";
 "settingsIntegrationsIntro" = "你的大副和船员能在你的项目之外访问的内容，以及每台电脑如何访问项目托管处。";
 "settingsIntegrationsMcpAdd" = "MCP 服务器";

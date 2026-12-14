@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "الاتصالات";
 "settingsIntegrationsCopying" = "جارٍ النسخ...";
 "settingsIntegrationsData" = "البيانات";
+"settingsIntegrationsEveryAllow" = "السماح دائمًا بالكل";
+"settingsIntegrationsEveryAsk" = "اسألني عن الكل";
+"settingsIntegrationsEveryGroup" = "كل إجراءات %1$@";
+"settingsIntegrationsEveryLabel" = "كل إجراء";
+"settingsIntegrationsEveryReads" = "السماح بالقراءة والسؤال عن التغييرات";
+"settingsIntegrationsEverySet" = "مضبوط مسبقًا";
 "settingsIntegrationsHomeLineNone" = "حاسوب نائب القبطان.";
 "settingsIntegrationsIntro" = "ما يصل إليه نائب القبطان وطاقمك خارج مشاريعك، وكيف يصل كل حاسوب إلى حيث تُستضاف مشاريعك.";
 "settingsIntegrationsMcpAdd" = "خادم MCP";

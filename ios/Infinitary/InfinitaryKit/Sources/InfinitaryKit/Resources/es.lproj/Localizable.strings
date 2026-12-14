@@ -5520,6 +5520,12 @@
 "settingsIntegrationsConnectionsTitle" = "Conexiones";
 "settingsIntegrationsCopying" = "Copiando...";
 "settingsIntegrationsData" = "Datos";
+"settingsIntegrationsEveryAllow" = "Permitir siempre todas";
+"settingsIntegrationsEveryAsk" = "Preguntar en todas";
+"settingsIntegrationsEveryGroup" = "Todas las acciones de %1$@";
+"settingsIntegrationsEveryLabel" = "Todas las acciones";
+"settingsIntegrationsEveryReads" = "Permitir lecturas, preguntar por cambios";
+"settingsIntegrationsEverySet" = "Ya establecido";
 "settingsIntegrationsHomeLineNone" = "La computadora del primer oficial.";
 "settingsIntegrationsIntro" = "Lo que tu primer oficial y tu tripulación alcanzan fuera de tus proyectos, y cómo cada computadora llega a donde se alojan tus proyectos.";
 "settingsIntegrationsMcpAdd" = "Servidor MCP";

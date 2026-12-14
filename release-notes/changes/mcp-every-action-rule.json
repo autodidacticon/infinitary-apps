@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "mcp-every-action-rule",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Set every action of an MCP server at once",
+      "body": "In Settings → Integrations, each open MCP server now has an Every action line over its list of actions. Always allow all says how many actions it covers and how many of them change or send, and saves when you press it again. Ask for all, and Allow reads, ask for changes, which trusts the server's own read-only mark, save at once. Actions that are off are left alone, each action's own rule can still be changed afterwards, and an action the server adds or rewrites later still asks you first.",
+      "noPicture": "The picture pair for this new line is taken when the Settings control is finished.",
+      "docsSite": ["integrations"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
