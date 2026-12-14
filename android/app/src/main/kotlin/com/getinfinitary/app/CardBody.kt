@@ -102,6 +102,8 @@ class CardBody(
     private val reads = CoroutineScope(loading + Dispatchers.Main)
     private var mounted = false
     private var ready = false
+    /** A cover's last place, handed back before the page could mount (a body drawn again after a turn), for the mount to pass on. */
+    private var handedBack: PhoneCardPlace? = null
 
     init {
         settings.javaScriptEnabled = true
@@ -214,6 +216,8 @@ class CardBody(
         } else fields["expanded"] = covering.json
         evaluateJavascript("window.phoneCard.mount(${PhoneJson.write(JsonObject(fields))})", null)
         mounted = true
+        handedBack?.let { handBack(it) }
+        handedBack = null
     }
 
     /**
@@ -240,9 +244,13 @@ class CardBody(
         )
     }
 
-    /** Where the part stood when its cover closed, so the card's own part goes there too. */
+    /**
+     * Where the part stood when its cover closed, so the card's own part goes there too. The page keeps a place handed
+     * back before its body drew until it has; one handed back before the page mounted waits here for the mount.
+     */
     fun handBack(place: PhoneCardPlace) {
-        if (closed || covering != null || !mounted) return
+        if (closed || covering != null) return
+        if (!mounted) { handedBack = place; return }
         evaluateJavascript("window.phoneCard.expanded(${place.index}, ${PhoneJson.write(JsonPrimitive(place.state))})", null)
     }
 
