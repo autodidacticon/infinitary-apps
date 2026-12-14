@@ -72,6 +72,21 @@ export function chooseManyAsks(
   store.writeChosenAsks(all);
 }
 
+/** Keep or drop Asks you for those of `moves` that went to `allowed`: dropped when allowed, kept when not. */
+export function chooseMovedAsks(
+  store: IntegrationSettingsStore,
+  row: PlaceRow,
+  moves: readonly { spec: IntegrationActionSpec; allowed: boolean }[],
+  allowed: boolean,
+): void {
+  chooseManyAsks(
+    store,
+    row,
+    moves.filter((move) => move.allowed === allowed).map((move) => move.spec),
+    !allowed,
+  );
+}
+
 /**
  * A call to a place that asks itself carries the agent's reason whatever
  * its rule, since the place's own question is the card that shows it; a

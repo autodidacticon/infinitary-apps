@@ -69,7 +69,7 @@ import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./k
 import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
 import { FIRSTMATE_READER } from "./outsideReads";
-import { chooseAsks, chooseManyAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
+import { chooseAsks, chooseMovedAsks, placeAsks, placeAsksWords, reasonRefusal } from "./placeAsks";
 import { IntegrationPlaceKeeps } from "./placeKeeps";
 import {
   READER_INTEGRATION_ANSWER_MAX,
@@ -1105,12 +1105,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     if (Object.keys(actions).length) all[row.ref] = actions;
     else delete all[row.ref];
     this.options.store.writeApprovals(all);
-    chooseManyAsks(
-      this.options.store,
-      row,
-      moves.filter(({ allowed }) => allowed).map(({ spec }) => spec),
-      false,
-    );
+    chooseMovedAsks(this.options.store, row, moves, true);
     // Any change of the rule or the switch ends Allow for the rest of this task (INF-2993).
     const marks = this.options.store.ruleMarks();
     const renewed = { ...(marks[row.ref] ?? {}) };
@@ -1166,12 +1161,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     if (moves.length === 0) return this.view();
     if (moves.some(({ allowed }) => allowed)) checkGrant(row, expected);
     // Kept before the grant goes, so no reading between them finds the place asking.
-    chooseManyAsks(
-      this.options.store,
-      row,
-      moves.filter(({ allowed }) => !allowed).map(({ spec }) => spec),
-      true,
-    );
+    chooseMovedAsks(this.options.store, row, moves, false);
     this.grantMany(row, moves);
     const view = this.changed();
     this.options.ruleChanged?.();
