@@ -1266,9 +1266,15 @@ export function mcpIntegration(
   const slackServer = (server: Pick<McpSavedServer, "runs">): boolean =>
     serviceOf(server) === "slack";
 
+  // One opaque identity per committed sign-in record, since `signedInAt` is a wall-clock
+  // reading that two sign-ins in the same millisecond share. Token renewal keeps the record.
+  const signInIdentities = new WeakMap<McpSavedSignIn, string>();
   const signInFacts = (id: string) => {
     const saved = signIns.find((entry) => entry.id === id);
-    return saved ? { signIn: true as const, signInRevision: String(saved.signedInAt) } : {};
+    if (!saved) return {};
+    const identity = signInIdentities.get(saved) ?? randomUUID();
+    signInIdentities.set(saved, identity);
+    return { signIn: true as const, signInRevision: identity };
   };
 
   const connectionOf = (server: McpSavedServer): IntegrationConnection => ({

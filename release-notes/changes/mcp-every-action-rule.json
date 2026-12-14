@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "settings",
       "title": "Set every action of an MCP server at once",
-      "body": "In Settings → Integrations, each open MCP server now has an Every action line. Always allow all says how many actions it covers and how many change or send, and saves on a second, separate press. Ask for all saves at once. Allow reads, ask for changes saves at once too. Always allow all and Allow reads, ask for changes apply to the actions you saw, and save nothing if the server's actions changed since. Reads are the server's own read-only mark, Slack's own table, and Read a resource. Actions that are off are left alone, and an action the server adds or rewrites later still asks you first.",
+      "body": "In Settings → Integrations, each open MCP server has an Every action line. Always allow all says how many actions it covers and how many change or send, and saves on a second, separate press. Ask for all saves at once. Allow reads, ask for changes saves at once. Always allow all and Allow reads, ask for changes apply to the actions you saw, and save nothing if the server's actions changed since. Reads are the server's own read-only mark, Infinitary's own table for Slack, and Read a resource. Off actions are left alone, and actions the server adds or rewrites later still ask first.",
       "picture": {
         "dark": "mcp-every-action-rule-dark.webp",
         "light": "mcp-every-action-rule-light.webp",
