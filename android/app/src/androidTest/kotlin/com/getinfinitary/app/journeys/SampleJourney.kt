@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
@@ -103,10 +104,14 @@ class SampleJourney {
         // A reply under a card joins its thread with the same fixed answer, and the card turns over to that thread on its back.
         // Typing focused the reply, and the soft keyboard slides in after it, at times over a second later; the workspace
         // follows the slide frame by frame (imePadding), so a press while it moves lands beside Send and sends nothing.
-        // Send is pressed only once the keyboard is up and Send holds still.
+        // With the keyboard up this small phone leaves the card a strip of its face, and Send can sit just under it, where
+        // a press reaches nothing: once the card holds still, Send is scrolled into the card, as a person scrolls to it,
+        // and pressed once it shows and holds still.
         compose.onNode(hasTestTag("card-reply") and hasAnyAncestor(photo)).performTextInput("Which is brighter?")
         val send = hasTestTag("card-send") and hasAnyAncestor(photo)
         keyboardUp()
+        holdsStill("the photo card", photo)
+        compose.onNode(send).performScrollTo()
         holdsStill("Send", send)
         compose.onNode(send).performClick()
         val back = hasTestTag("card-back")
@@ -225,17 +230,18 @@ class SampleJourney {
     }
 
     /**
-     * Waits until `matcher`'s node keeps one place on screen for [STILL_MS]: the window reports the keyboard's coming or
-     * going before its slide ends, and the emulator can drop a frame for over a second while the keyboard moves.
+     * Waits until `matcher`'s node shows and keeps one place on screen for [STILL_MS]: the window reports the keyboard's
+     * coming or going before its slide ends, and the emulator can drop a frame for over a second while the keyboard moves.
+     * A node scrolled out of its card has empty bounds, and a press there reaches nothing.
      */
     private fun holdsStill(what: String, matcher: SemanticsMatcher) {
         var place: Rect? = null
         var since = 0L
-        waitFor("$what to hold still") {
+        waitFor("$what to show and hold still") {
             val now = SystemClock.uptimeMillis()
             val bounds = compose.onNode(matcher, useUnmergedTree = true).fetchSemanticsNode().boundsInWindow
             if (bounds != place) { place = bounds; since = now }
-            now - since >= STILL_MS
+            !bounds.isEmpty && now - since >= STILL_MS
         }
     }
 
