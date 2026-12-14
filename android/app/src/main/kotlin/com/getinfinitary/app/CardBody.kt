@@ -20,6 +20,7 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneCardAssets
+import com.getinfinitary.kit.PhoneCardPage
 import com.getinfinitary.kit.PhoneCardPlace
 import com.getinfinitary.kit.PhoneDraftSync
 import com.getinfinitary.kit.PhoneJson
@@ -97,6 +98,8 @@ class CardBody(
     private val reads = CoroutineScope(loading + Dispatchers.Main)
     private var mounted = false
     private var ready = false
+    /** Whether the trusted page has finished loading; read on WebView's own thread (`PhoneCardPage.answer`). */
+    @Volatile private var loaded = false
 
     init {
         settings.javaScriptEnabled = true
@@ -109,6 +112,9 @@ class CardBody(
         settings.mediaPlaybackRequiresUserGesture = true
         // The page sizes its text from textScale alone; WebView would otherwise multiply it by the font scale again.
         settings.textZoom = 100
+        // Every request the page makes is answered in this process (`Client`), so Safe Browsing guards nothing here, and
+        // its warning page for an address on its list would take the body's place when the body tries to go there.
+        settings.safeBrowsingEnabled = false
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
         // The card's own scroller is the only one: the view is always as tall as its body, or a cover's frame fills it.
         isVerticalScrollBarEnabled = false
@@ -304,21 +310,28 @@ class CardBody(
 
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            val url = request.url
-            // The trusted page itself reaches here as the data URL loadDataWithBaseURL makes of it; answering it with
-            // the 404 below would leave every body on WebView's error page. Navigations away are refused below.
-            if (request.isForMainFrame && url.scheme == "data") return null
-            // The design system's fonts from the app's own copy, and the card's pictures, typefaces and recordings from
-            // the computer, by their minted names alone (the frame's CSP allows images and fonts from this scheme).
-            if (url.scheme == "app-frame" && request.method == "GET") served(url.toString(), assets, loading)?.let { return it }
-            if (url.scheme == "https" && url.host == Uri.parse(ORIGIN).host) pages.shouldInterceptRequest(url)?.let { return it }
-            // Nothing else loads: no network, no path and no address outside the card's namespace.
-            return notFound()
+            val address = request.url.toString()
+            val response = when (PhoneCardPage.answer(address, request.isForMainFrame, request.method, loaded)) {
+                // The trusted page itself, which WebView then loads; answering it with nothing would leave every body blank.
+                PhoneCardPage.Answer.Page -> return null
+                PhoneCardPage.Answer.Runtime -> pages.shouldInterceptRequest(request.url)
+                // The design system's fonts from the app's own copy, and the card's pictures, typefaces and recordings
+                // from the computer, by their minted names alone (the frame's CSP allows images and fonts from this scheme).
+                PhoneCardPage.Answer.Asset -> served(address, assets, loading)
+                PhoneCardPage.Answer.Nothing -> null
+            }
+            // Nothing else loads, and the body's frame sent to a web address stays on the body.
+            return response ?: noContent()
         }
 
+        // The page's own navigations, and a frame's to an address that is not on the web; WebView never asks here about
+        // a frame's web navigation, which `shouldInterceptRequest` answers.
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
-        override fun onPageFinished(view: WebView, url: String) { if (!closed) mount() }
+        override fun onPageFinished(view: WebView, url: String) {
+            loaded = true
+            if (!closed) mount()
+        }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             main.post { WebRenderer.gone() }
@@ -327,7 +340,7 @@ class CardBody(
     }
 
     companion object {
-        const val ORIGIN = "https://appassets.androidplatform.net"
+        const val ORIGIN = PhoneCardPage.ORIGIN
         private val SOUND = Regex("^app-frame://media/[A-Za-z0-9_-]{1,64}-[0-9a-f]{32}\\.(m4a|mp3|wav)$")
         /** The most of its own controls a body claims, which bounds each message the trusted page forwards. */
         private const val MAX_CLAIMS = 256
@@ -386,6 +399,9 @@ class CardBody(
 
         fun notFound() = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
+        /** An answer with no content: Chromium commits no page for it, so a frame sent to its address stays where it was. */
+        fun noContent() = WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
         /** A card's assets as the app reads them: its fonts from the app's own copy, the rest from the computer. */
         fun assets(context: Context, session: PhoneSession) = PhoneCardAssets(
             read = session::readCardFile,
@@ -400,11 +416,12 @@ class CardBody(
          * The trusted page: the same parent the iPhone loads, with the bridge's shim before the runtime. The runtime asks
          * `window.webkit.messageHandlers.cardHost` as on the iPhone, and the shim carries each ask to this host and back.
          * It also carries the claims the card's own frame posts (`CLAIMS`), moved from the frame's CSS pixels to this
-         * view's pixels by where the frame sits on the page.
+         * view's pixels by where the frame sits on the page. Its `frame-src` lets the frame navigate to a web address only
+         * so that the request reaches `Client`, which answers it with nothing (`PhoneCardPage`).
          */
         private val PAGE = """
             <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' $ORIGIN/assets/cards/; style-src 'unsafe-inline'; frame-src about:; img-src data: app-frame:; font-src app-frame:; base-uri 'none'; form-action 'none'">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' $ORIGIN/assets/cards/; style-src 'unsafe-inline'; frame-src about: http: https:; img-src data: app-frame:; font-src app-frame:; base-uri 'none'; form-action 'none'">
             <style>html,body{margin:0;padding:0;background:transparent}iframe{width:100%;border:0}</style>
             <script>(function(){var port=window.$BRIDGE;var asks=new Map();var next=0;
             port.onmessage=function(event){var answer=JSON.parse(event.data);var ask=asks.get(answer.id);if(!ask)return;asks.delete(answer.id);
@@ -416,7 +433,7 @@ class CardBody(
             if(!at)return;var ratio=window.devicePixelRatio||1,out=[];for(var j=0;j<boxes.length;j++){var box=boxes[j];
             if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))return;out.push([(at.left+box[0])*ratio,(at.top+box[1])*ratio,box[2]*ratio,box[3]*ratio]);}
             window.webkit.messageHandlers.cardHost.postMessage({type:"claims",boxes:out}).catch(function(){});});})();</script>
-            <script src="$ORIGIN/assets/cards/CardHost.generated.js"></script></head><body></body></html>
+            <script src="${PhoneCardPage.RUNTIME}"></script></head><body></body></html>
         """.trimIndent()
     }
 }
