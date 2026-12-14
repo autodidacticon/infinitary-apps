@@ -1,8 +1,8 @@
 import { ACTIONS } from "@shared/actions";
-import { createAppTools } from "../pi/appTools";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { createAppTools } from "../pi/appTools";
 import { IntegrationSettingsStore, IntegrationsService } from ".";
 import type { IntegrationActionSpec, IntegrationBinding } from "./binding";
 
