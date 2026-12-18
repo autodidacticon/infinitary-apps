@@ -1115,8 +1115,8 @@ Do not repeat this call; read ${name} to check what happened first.`
   setRules(id: string, rule: roster.EveryRule, expected?: string, seen?: string): IntegrationsView {
     const row = this.byId(id);
     const name = () => this.viewOf(row).name;
-    const wrote = roster.setEveryAction(this.options.store, row, name, rule, expected, seen);
-    if (!wrote) return this.view();
+    if (!roster.setEveryAction(this.options.store, row, name, rule, expected, seen))
+      return this.view();
     const view = this.changed();
     this.options.ruleChanged?.();
     return view;
@@ -1694,9 +1694,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.runs !== undefined ? { runs: row.connection.runs } : {}),
       ...(row.connection.runsAt ? { runsAt: row.connection.runsAt } : {}),
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
-      ...(row.binding.kind === "mcp"
-        ? { actionsRevision: roster.rosterOf(row) }
-        : {}),
+      ...(row.binding.kind === "mcp" ? { actionsRevision: roster.rosterOf(row) } : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
       ...(row.connection.held ? { held: row.connection.held } : {}),

@@ -90,6 +90,7 @@ import {
 } from "./signIn";
 import { rateWaits, SLACK_ABOUT } from "./slack";
 import { isSlackEvent, slackApiReach, slackEventLooks } from "./slackEvents";
+import { signInFacts } from "./signInFacts";
 import { type McpSavedServer, type McpSavedSignIn, McpServerStore, McpSignInStore } from "./store";
 import { X_ABOUT } from "./x";
 import { X_KEPT, xAccountOf, xCredits } from "./xRow";
@@ -1266,17 +1267,6 @@ export function mcpIntegration(
   const slackServer = (server: Pick<McpSavedServer, "runs">): boolean =>
     serviceOf(server) === "slack";
 
-  // One opaque identity per committed sign-in record, since `signedInAt` is a wall-clock
-  // reading that two sign-ins in the same millisecond share. Token renewal keeps the record.
-  const signInIdentities = new WeakMap<McpSavedSignIn, string>();
-  const signInFacts = (id: string) => {
-    const saved = signIns.find((entry) => entry.id === id);
-    if (!saved) return {};
-    const identity = signInIdentities.get(saved) ?? randomUUID();
-    signInIdentities.set(saved, identity);
-    return { signIn: true as const, signInRevision: identity };
-  };
-
   const connectionOf = (server: McpSavedServer): IntegrationConnection => ({
     id: server.id,
     account: signIns.find((entry) => entry.id === server.id)?.account ?? null,
@@ -1291,7 +1281,7 @@ export function mcpIntegration(
     ...(serviceOf(server) === "slack" ? { about: SLACK_ABOUT } : {}),
     ...(serviceOf(server) === "x" ? { about: X_ABOUT } : {}),
     ...eventsOf(server, serviceOf(server)),
-    ...signInFacts(server.id),
+    ...signInFacts(signIns, server.id),
     ...(serviceOf(server) === "x"
       ? { fence: X_DATA_FENCE, kept: X_KEPT }
       : isAddress(server.runs)
