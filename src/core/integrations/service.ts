@@ -78,8 +78,8 @@ import {
   READER_WORDS,
   type ReaderRule,
 } from "./readerReach";
+import * as roster from "./rosterRevision";
 import { writeRules } from "./ruleWrites";
-import { rosterMoves, rosterRevision, writeGrants } from "./rosterRevision";
 import { type PlacedCall, placedLine, screenCall, stillHeld } from "./screenCall";
 import {
   type IntegrationListen,
@@ -109,8 +109,6 @@ export {
   type PanelIntegrationsReach,
   type TaskIntegrations,
 } from "./serviceTypes";
-
-type Approvals = Record<string, Record<string, string>>;
 
 function yesRow(row: Row): YesRow {
   return { id: row.connection.id, ref: row.ref, actions: row.connection.actions };
@@ -1084,17 +1082,8 @@ Do not repeat this call; read ${name} to check what happened first.`
     return this.yeses.ruleAllows(row.ref, spec, reads) || placeAsks(reads, row, spec);
   }
 
-  /** The captain saved Always allow for this action as it now reads; `approvals` is a snapshot one pass reads once. */
-  private granted(
-    row: Row,
-    spec: IntegrationActionSpec,
-    approvals: Approvals = this.options.store.approvals(),
-  ): boolean {
-    return approvals[row.ref]?.[spec.name] === actionSignature(spec);
-  }
-
   private grant(row: Row, spec: IntegrationActionSpec, allowed: boolean): IntegrationsView {
-    writeGrants(this.options.store, row, [{ spec, allowed }]);
+    roster.writeGrants(this.options.store, row, [{ spec, allowed }]);
     if (allowed) chooseAsks(this.options.store, row, spec, false);
     return this.changed();
   }
@@ -1123,43 +1112,14 @@ Do not repeat this call; read ${name} to check what happened first.`
     return view;
   }
 
-  /**
-   * Every on action of an MCP server at once (issue 496): Always allow, Asks
-   * you, or Always allow for reads and Asks you for the rest. Off actions stay
-   * Off, and an action already at the rule keeps its rule mark.
-   */
-  setRules(
-    id: string,
-    rule: "allow" | "ask" | "reads",
-    expected?: string,
-    seen?: string,
-  ): IntegrationsView {
+  setRules(id: string, rule: roster.EveryRule, expected?: string, seen?: string): IntegrationsView {
     const row = this.byId(id);
-    if (row.binding.kind !== "mcp")
-      // i18n-exempt: Settings draws the line only on an MCP row, so no person reads this; it reaches an agent or a script
-      throw new IntegrationRefusal(
-        `${this.viewOf(row).name} is not an MCP server, so its actions are set one by one.`,
-      );
-    const off = row.settings.off ?? [];
-    // An Always allow is for the actions the person saw; one the server added since asks until it is seen.
-    if (rule !== "ask" && seen !== this.rosterOf(row, off))
-      throw new IntegrationRefusal(m.integrationsRulesStale());
-    const approvals = this.options.store.approvals();
-    const moves = rosterMoves(row.connection.actions, off, rule).filter(
-      ({ spec, allowed }) => this.granted(row, spec, approvals) !== allowed,
-    );
-    if (moves.length === 0) return this.view();
-    if (moves.some(({ allowed }) => allowed)) checkGrant(row, expected);
-    writeGrants(this.options.store, row, moves, approvals);
+    const name = () => this.viewOf(row).name;
+    const wrote = roster.setEveryAction(this.options.store, row, name, rule, expected, seen);
+    if (!wrote) return this.view();
     const view = this.changed();
     this.options.ruleChanged?.();
     return view;
-  }
-
-  /** The digest of an MCP row's on actions, connection and sign-in, as a view draws it. */
-  private rosterOf(row: Row, off: readonly string[]): string {
-    const { actions, signInRevision } = row.connection;
-    return rosterRevision(actions, off, { ref: row.ref, signInRevision });
   }
 
   /** Settings' list of saved places and open tasks' yeses (INF-7339 piece 2). */
@@ -1735,7 +1695,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.runsAt ? { runsAt: row.connection.runsAt } : {}),
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
       ...(row.binding.kind === "mcp"
-        ? { actionsRevision: this.rosterOf(row, row.settings.off ?? []) }
+        ? { actionsRevision: roster.rosterOf(row) }
         : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
