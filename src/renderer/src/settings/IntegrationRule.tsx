@@ -64,25 +64,6 @@ export function ActionRule({
 
 export type EveryRule = "allow" | "ask" | "reads";
 
-/**
- * The server as its actions are drawn: a press the core has not answered yet shows on its
- * action, so the Every action line reads the same rules and never says Already set beside an
- * action about to be allowed.
- */
-export function withPressed(
-  integration: IntegrationView,
-  pressed: (action: IntegrationActionView) => IntegrationActionView["rule"] | undefined,
-): IntegrationView {
-  if (!integration.actions.some(pressed)) return integration;
-  return {
-    ...integration,
-    actions: integration.actions.map((action) => ({
-      ...action,
-      rule: pressed(action) ?? action.rule,
-    })),
-  };
-}
-
 /** Whether an on action already holds what a button of the Every action line sets. */
 function holds(action: IntegrationActionView, rule: EveryRule): boolean {
   if (rule === "reads") return action.rule === (action.effect === "reads" ? "allow" : "ask");
@@ -98,9 +79,12 @@ function holds(action: IntegrationActionView, rule: EveryRule): boolean {
  */
 export function EveryAction({
   integration,
+  settling,
   onRules,
 }: {
   integration: IntegrationView;
+  /** An action whose own press the core has not answered: neither its stored nor its pressed rule is settled. */
+  settling?: (action: IntegrationActionView) => boolean;
   onRules: (rule: EveryRule, seen?: string) => void;
 }) {
   const on = integration.actions.filter((action) => action.enabled);
@@ -131,7 +115,7 @@ export function EveryAction({
     >
       <span className="fm-integrations-every-label">{m.settingsIntegrationsEveryLabel()}</span>
       {choices.map(({ rule, label }) => {
-        const set = !none && on.every((action) => holds(action, rule));
+        const set = !none && on.every((action) => holds(action, rule) && !settling?.(action));
         const asking = rule === "allow" && armed && !set;
         return (
           <Button

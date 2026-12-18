@@ -1290,7 +1290,11 @@ function IntegrationActions({
     <>
       <AskerLine integration={integration} />
       {onRules && (
-        <EveryAction integration={withPressed(integration, shownRule)} onRules={onRules} />
+        <EveryAction
+          integration={integration}
+          settling={(action) => shownRule(action) !== undefined}
+          onRules={onRules}
+        />
       )}
       <ul
         className="fm-integrations-actions"

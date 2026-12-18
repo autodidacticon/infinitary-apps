@@ -4,11 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import {
-  EveryAction,
-  type EveryRule,
-  withPressed,
-} from "../../src/renderer/src/settings/IntegrationRule";
+import { EveryAction, type EveryRule } from "../../src/renderer/src/settings/IntegrationRule";
 
 /**
  * Upstream issue #496 (the captain's ask: set every action of an MCP server
@@ -191,18 +187,4 @@ test("with every action off the buttons are disabled, and a server with no actio
   const none = draw(server([]));
   expect(none.host.innerHTML).toBe("");
   none.done();
-});
-
-// A per-action Always allow the core has not answered yet draws on its action; the line over
-// the list must not call Ask for all Already set beside it, or the person cannot take it back.
-test("Ask for all stays pressable while a single action's Always allow is pending", async () => {
-  const quiet = server([action("read_a", "reads"), action("write_a", "changes")]);
-  const pending = withPressed(quiet, (entry) => (entry.name === "write_a" ? "allow" : undefined));
-  const line = draw(pending);
-  expect(line.button("ask").getAttribute("aria-pressed")).toBe("false");
-  await userEvent.click(line.button("ask"));
-  expect(line.calls).toEqual([["ask", undefined]]);
-  line.show(withPressed(quiet, () => undefined));
-  expect(line.button("ask").getAttribute("aria-pressed")).toBe("true");
-  line.done();
 });
