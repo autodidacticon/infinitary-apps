@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import * as m from "@shared/i18n/messages.generated";
 import { actionSignature } from "../yeses/integrationYeses";
 import type { IntegrationActionSpec, IntegrationConnection } from "./binding";
 import { checkGrant } from "./connectionRows";
+import { writeRules } from "./ruleWrites";
 import { IntegrationRefusal } from "./serviceTypes";
 import type { IntegrationSettingsStore } from "./store";
 
@@ -26,6 +27,13 @@ export function rosterRevision(
     .digest("hex");
 }
 
+/** Moves that end Always allow on each of `specs`. */
+export function asking(
+  specs: readonly IntegrationActionSpec[],
+): { spec: IntegrationActionSpec; allowed: boolean }[] {
+  return specs.map((spec) => ({ spec, allowed: false }));
+}
+
 /** What each on action of a server becomes under a rule of Every action: allowed or asking. */
 export function rosterMoves(
   specs: readonly IntegrationActionSpec[],
@@ -39,32 +47,6 @@ export function rosterMoves(
       allowed: rule === "allow" || (rule === "reads" && spec.effect === "reads"),
     }));
 }
-
-/** Save or end Always allow for each of `moves` with one write of the approvals and one of the rule marks. */
-export function writeGrants(
-  store: IntegrationSettingsStore,
-  row: { ref: string },
-  moves: readonly { spec: IntegrationActionSpec; allowed: boolean }[],
-  all = store.approvals(),
-): void {
-  const actions = all[row.ref] ?? {};
-  for (const { spec, allowed } of moves) {
-    if (allowed) actions[spec.name] = actionSignature(spec);
-    else delete actions[spec.name];
-  }
-  if (Object.keys(actions).length) all[row.ref] = actions;
-  else delete all[row.ref];
-  store.writeApprovals(all);
-  // Any change of the rule or the switch ends Allow for the rest of this task (INF-2993).
-  const marks = store.ruleMarks();
-  const renewed = { ...(marks[row.ref] ?? {}) };
-  for (const { spec } of moves) renewed[spec.name] = randomUUID();
-  marks[row.ref] = renewed;
-  store.writeRuleMarks(marks);
-}
-
-/** The approvals the store keeps: the signature each allowed action had, by connection. */
-export type Grants = Record<string, Record<string, string>>;
 
 export type EveryRule = "allow" | "ask" | "reads";
 
@@ -108,6 +90,6 @@ export function setEveryAction(
   );
   if (moves.length === 0) return false;
   if (moves.some(({ allowed }) => allowed)) checkGrant(row, expected);
-  writeGrants(store, row, moves, approvals);
+  writeRules(store, row.ref, moves, approvals);
   return true;
 }

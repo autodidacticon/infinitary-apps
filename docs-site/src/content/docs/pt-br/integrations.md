@@ -306,7 +306,7 @@ Só você pode mudar uma regra.
 Na linha aberta de um servidor MCP, a linha **Todas as ações** define de uma vez a regra de todas as ações ativadas: **Sempre permitir todas**, **Perguntar em todas** ou **Permitir leituras, perguntar sobre mudanças**.
 **Perguntar em todas** e **Permitir leituras, perguntar sobre mudanças** salvam na hora.
 **Permitir leituras, perguntar sobre mudanças** põe **Sempre permitida** nas ações listadas como **lê** e **Pergunta a você** nas demais.
-Na maioria dos servidores MCP, incluindo Notion, Linear e Atlassian, uma ação é uma leitura quando o próprio servidor a marca como somente leitura, então a escolha confia na palavra do servidor; no Slack, a lista do próprio Infinitary decide, e **Ler um recurso** é sempre uma leitura.
+Na maioria dos servidores MCP, incluindo Notion, Linear e Atlassian, uma ação é uma leitura quando o próprio servidor a marca como somente leitura, então a escolha confia na palavra do servidor; no Slack e no X, a lista do próprio Infinitary decide, e **Ler um recurso** é sempre uma leitura.
 **Sempre permitir todas** diz primeiro quantas ações abrange e quantas delas mudam ou enviam, e salva quando você aperta de novo; manter a tecla pressionada apenas a arma, então são necessários dois apertos separados.
 **Sempre permitir todas** e **Permitir leituras, perguntar sobre mudanças** valem para as ações que você viu e são recusadas, sem salvar nada, se as ações do servidor mudaram desde que a linha foi desenhada.
 Uma conexão substituída ou um novo login também recusa um aperto antigo.

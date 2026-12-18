@@ -55,7 +55,7 @@ import { DeviceForgeRows } from "./DeviceForgeRows";
 import { ForgeSignInStep, HostChip, plusIcon, useForgeHostSignIn } from "./ForgeSection";
 import { GoogleClientSetup, googleClientState, useGoogleReturnCheck } from "./GoogleClientSetup";
 import { ActionPlaceKept, ActionPlaces, TaskYeses } from "./IntegrationPlaces";
-import { ActionRule, AskerLine, EveryAction, type EveryRule } from "./IntegrationRule";
+import { ActionRule, AskerLine, EveryAction, type EveryRule, withPressed } from "./IntegrationRule";
 import { McpAddForm, type McpFormWait, McpSignInWait, takeMcpFormAttempt } from "./McpAddForm";
 import { McpCommandEditor } from "./McpCommandEditor";
 import { OutsideDataRow } from "./OutsideDataRow";
@@ -1282,10 +1282,16 @@ function IntegrationActions({
     onRule: (name: string, allowed: boolean) => given.current.onRule(name, allowed),
   }));
   const asker = integration.asker;
+  const shownRule = (action: IntegrationActionView) => {
+    const rule = action.enabled ? pressed.get(pressKey(integration.id, action.name)) : undefined;
+    return rule && rule !== action.rule ? rule : undefined;
+  };
   return (
     <>
       <AskerLine integration={integration} />
-      {onRules && <EveryAction integration={integration} onRules={onRules} />}
+      {onRules && (
+        <EveryAction integration={withPressed(integration, shownRule)} onRules={onRules} />
+      )}
       <ul
         className="fm-integrations-actions"
         aria-label={m.settingsIntegrationsActionsLabel({ name: integration.name })}

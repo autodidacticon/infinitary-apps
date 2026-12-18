@@ -142,7 +142,7 @@ A crewmate's list and show of a connection read its rule files the same way, and
 Under each action it lists the places Always allow here keeps, each with a Remove button, and under the actions each open task's Allow for this task, by task (`inf:integrations:places`, `inf:integrations:forget-place`, `IntegrationPlaces.tsx`).
 The rule choice is a captain-only catalog action; the first mate cannot grant itself access by changing Settings.
 An open MCP server's row sets the rules of all its actions at once (`IntegrationsService.setRules`, `inf:integrations:rules`): Always allow all, Ask for all, and Allow reads, ask for changes, which gives Always allowed to the actions displayed as reads and Asks you to the rest.
-The displayed Reads category is each action's `effect`, which has different sources: for an MCP server it is the server's own read-only mark (`readOnlyHint`, `actionsOf`), and the choice trusts that claim; for Slack it is the app's action table (`SLACK_TOOL_EFFECTS`), whatever Slack marks a tool; and `read_resource` is a read the app defines.
+The displayed Reads category is each action's `effect`, which has different sources: for an MCP server it is the server's own read-only mark (`readOnlyHint`, `actionsOf`), and the choice trusts that claim; for Slack and X it is the app's action tables (`SLACK_TOOL_EFFECTS`, `X_TOOL_EFFECTS`), whatever the service marks a tool; and `read_resource` is a read the app defines.
 Notion, Linear and Atlassian are ordinary MCP servers here, so they follow the server's mark.
 Always allow all and Allow reads act on the actions the person saw: the request carries them, and the service refuses it, saving nothing, when the server's actions changed since the row was drawn.
 Always allow all needs two separate presses, so a held key only arms it.
@@ -678,7 +678,7 @@ An MCP program's row says it runs on the first mate's computer and an address se
 An open MCP server's row puts an Every action line over its actions (`EveryAction` in `IntegrationRule.tsx`): Always allow all, Ask for all and Allow reads, ask for changes, each over the actions that are on.
 Ask for all saves at once and needs no seen check, since it grants nothing; the two granting choices, Always allow all and Allow reads, ask for changes, act on the actions the person saw (Allow reads on the actions drawn as reads) and are refused with nothing saved if the server's actions changed since the row was drawn, and a replaced connection or a fresh sign-in also refuses an old press.
 Allow reads, ask for changes saves at once; Always allow all arms on its first press, saying how many on actions it covers and how many of them change or send, and saves on a second, separate press, since a held key only arms it.
-Allow reads gives Always allowed to the actions drawn as reads: an MCP server's own read-only mark, Slack's action table, and the app-defined Read a resource.
+Allow reads gives Always allowed to the actions drawn as reads: an MCP server's own read-only mark, the action tables for Slack and X, and the app-defined Read a resource.
 The Activity line names the server and the choice.
 A choice that already holds reads Already set, and actions that are Off are left alone.
 A row's chevron opens its actions, each with what it does, its rule and a switch, then what it can tell, and its menu checks it now, pauses or resumes it, offers Edit command for local MCP servers, or signs out and removes it.

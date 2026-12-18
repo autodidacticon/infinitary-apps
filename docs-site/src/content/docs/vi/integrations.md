@@ -306,7 +306,7 @@ Chỉ bạn mới có thể thay đổi một quy tắc.
 Trên hàng đang mở của một máy chủ MCP, dòng **Mọi thao tác** đặt quy tắc cho tất cả thao tác đang bật cùng một lúc: **Luôn cho phép tất cả**, **Hỏi cho tất cả** hoặc **Cho phép đọc, hỏi khi thay đổi**.
 **Hỏi cho tất cả** và **Cho phép đọc, hỏi khi thay đổi** được lưu ngay.
 **Cho phép đọc, hỏi khi thay đổi** đặt **Luôn cho phép** cho các thao tác được liệt kê là **đọc** và **Hỏi bạn** cho phần còn lại.
-Với hầu hết máy chủ MCP, kể cả Notion, Linear và Atlassian, một thao tác là thao tác đọc khi chính máy chủ đánh dấu nó chỉ đọc, nên lựa chọn này tin vào lời máy chủ; với Slack, danh sách riêng của Infinitary quyết định, và **Đọc một tài nguyên** luôn là thao tác đọc.
+Với hầu hết máy chủ MCP, kể cả Notion, Linear và Atlassian, một thao tác là thao tác đọc khi chính máy chủ đánh dấu nó chỉ đọc, nên lựa chọn này tin vào lời máy chủ; với Slack và X, danh sách riêng của Infinitary quyết định, và **Đọc một tài nguyên** luôn là thao tác đọc.
 **Luôn cho phép tất cả** trước tiên cho biết nó bao gồm bao nhiêu thao tác và bao nhiêu trong số đó thay đổi hoặc gửi, rồi lưu khi bạn nhấn lần nữa; giữ phím chỉ chuẩn bị nó, nên cần hai lần nhấn riêng biệt.
 **Luôn cho phép tất cả** và **Cho phép đọc, hỏi khi thay đổi** áp dụng cho các thao tác bạn đã thấy, và bị từ chối mà không lưu gì nếu các thao tác của máy chủ đã đổi kể từ khi hàng được vẽ.
 Kết nối bị thay thế hoặc đăng nhập mới cũng từ chối một lần nhấn cũ.

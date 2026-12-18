@@ -64,6 +64,25 @@ export function ActionRule({
 
 export type EveryRule = "allow" | "ask" | "reads";
 
+/**
+ * The server as its actions are drawn: a press the core has not answered yet shows on its
+ * action, so the Every action line reads the same rules and never says Already set beside an
+ * action about to be allowed.
+ */
+export function withPressed(
+  integration: IntegrationView,
+  pressed: (action: IntegrationActionView) => IntegrationActionView["rule"] | undefined,
+): IntegrationView {
+  if (!integration.actions.some(pressed)) return integration;
+  return {
+    ...integration,
+    actions: integration.actions.map((action) => ({
+      ...action,
+      rule: pressed(action) ?? action.rule,
+    })),
+  };
+}
+
 /** Whether an on action already holds what a button of the Every action line sets. */
 function holds(action: IntegrationActionView, rule: EveryRule): boolean {
   if (rule === "reads") return action.rule === (action.effect === "reads" ? "allow" : "ask");

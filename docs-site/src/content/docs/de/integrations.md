@@ -306,7 +306,7 @@ Nur du kannst eine Regel ändern.
 In der geöffneten Zeile eines MCP-Servers setzt die Zeile **Jede Aktion** die Regel aller eingeschalteten Aktionen auf einmal: **Alle immer erlauben**, **Bei allen fragen** oder **Lesen erlauben, bei Änderungen fragen**.
 **Bei allen fragen** und **Lesen erlauben, bei Änderungen fragen** speichern sofort.
 **Lesen erlauben, bei Änderungen fragen** setzt die Aktionen, die als **liest** gelistet sind, auf **Immer erlaubt** und den Rest auf **Fragt dich**.
-Bei den meisten MCP-Servern, auch Notion, Linear und Atlassian, liest eine Aktion, wenn der Server sie selbst als nur lesend kennzeichnet; die Wahl vertraut also dem Wort des Servers. Bei Slack entscheidet Infinitarys eigene Liste, und **Eine Ressource lesen** ist immer eine Leseaktion.
+Bei den meisten MCP-Servern, auch Notion, Linear und Atlassian, liest eine Aktion, wenn der Server sie selbst als nur lesend kennzeichnet; die Wahl vertraut also dem Wort des Servers. Bei Slack und X entscheidet Infinitarys eigene Liste, und **Eine Ressource lesen** ist immer eine Leseaktion.
 **Alle immer erlauben** nennt zuerst, wie viele Aktionen es umfasst und wie viele davon ändern oder senden, und speichert, wenn du es noch einmal drückst; eine gehaltene Taste macht es nur scharf, es braucht also zwei getrennte Drücke.
 **Alle immer erlauben** und **Lesen erlauben, bei Änderungen fragen** gelten für die Aktionen, die du gesehen hast, und werden abgelehnt, ohne etwas zu speichern, wenn sich die Aktionen des Servers geändert haben, seit die Zeile gezeichnet wurde.
 Eine ersetzte Verbindung oder eine neue Anmeldung lehnt ebenfalls einen alten Druck ab.

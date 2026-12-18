@@ -273,7 +273,7 @@ Only you can change a rule.
 On an MCP server's open row, the **Every action** line sets the rule of all its actions that are on at once: **Always allow all**, **Ask for all** or **Allow reads, ask for changes**.
 **Ask for all** and **Allow reads, ask for changes** save at once.
 **Allow reads, ask for changes** sets **Always allowed** on the actions listed as **reads** and **Asks you** on the rest.
-For most MCP servers, including Notion, Linear and Atlassian, an action is a read when the server itself marks it read-only, so the choice trusts the server's word; for Slack, Infinitary's own list decides, and **Read a resource** is always a read.
+For most MCP servers, including Notion, Linear and Atlassian, an action is a read when the server itself marks it read-only, so the choice trusts the server's word; for Slack and X, Infinitary's own list decides, and **Read a resource** is always a read.
 **Always allow all** first says how many actions it covers and how many of them change or send, and saves when you press it again; holding the key down only arms it, so it takes two separate presses.
 **Always allow all** and **Allow reads, ask for changes** apply to the actions you saw, and are refused, with nothing saved, if the server's actions changed since the row was drawn.
 A replaced connection or a fresh sign-in also refuses an old press.

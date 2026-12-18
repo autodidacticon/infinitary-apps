@@ -306,7 +306,7 @@ Vous seul pouvez changer une règle.
 Sur la ligne ouverte d’un serveur MCP, la ligne **Toutes les actions** règle d’un coup la règle de toutes ses actions activées : **Toujours autoriser toutes**, **Demander pour toutes** ou **Autoriser les lectures, demander pour les modifications**.
 **Demander pour toutes** et **Autoriser les lectures, demander pour les modifications** s’enregistrent aussitôt.
 **Autoriser les lectures, demander pour les modifications** met **Toujours autorisée** sur les actions listées comme **lit** et **Vous demande** sur les autres.
-Pour la plupart des serveurs MCP, dont Notion, Linear et Atlassian, une action est une lecture quand le serveur la marque lui-même en lecture seule, donc ce choix se fie à sa parole ; pour Slack, c’est la liste propre à Infinitary qui décide, et **Lire une ressource** est toujours une lecture.
+Pour la plupart des serveurs MCP, dont Notion, Linear et Atlassian, une action est une lecture quand le serveur la marque lui-même en lecture seule, donc ce choix se fie à sa parole ; pour Slack et X, c’est la liste propre à Infinitary qui décide, et **Lire une ressource** est toujours une lecture.
 **Toujours autoriser toutes** indique d’abord combien d’actions elle couvre et combien d’entre elles modifient ou envoient, puis s’enregistre quand vous appuyez de nouveau ; une touche maintenue enfoncée ne fait que l’armer, il faut donc deux appuis distincts.
 **Toujours autoriser toutes** et **Autoriser les lectures, demander pour les modifications** s’appliquent aux actions que vous avez vues et sont refusées, sans rien enregistrer, si les actions du serveur ont changé depuis que la ligne a été dessinée.
 Une connexion remplacée ou une nouvelle connexion refuse aussi un ancien appui.
