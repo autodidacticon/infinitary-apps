@@ -88,9 +88,9 @@ import {
   SIGN_IN_REQUEST_MS,
   signInToServer,
 } from "./signIn";
+import { signInFacts } from "./signInFacts";
 import { rateWaits, SLACK_ABOUT } from "./slack";
 import { isSlackEvent, slackApiReach, slackEventLooks } from "./slackEvents";
-import { signInFacts } from "./signInFacts";
 import { type McpSavedServer, type McpSavedSignIn, McpServerStore, McpSignInStore } from "./store";
 import { X_ABOUT } from "./x";
 import { X_KEPT, xAccountOf, xCredits } from "./xRow";

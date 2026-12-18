@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import * as m from "@shared/i18n/messages.generated";
+import { actionSignature } from "../yeses/integrationYeses";
 import type { IntegrationActionSpec, IntegrationConnection } from "./binding";
 import { checkGrant } from "./connectionRows";
 import { IntegrationRefusal } from "./serviceTypes";
 import type { IntegrationSettingsStore } from "./store";
-import { actionSignature } from "../yeses/integrationYeses";
 
 /**
  * What an MCP row's on actions were when a view drew them (`actionsRevision`):
