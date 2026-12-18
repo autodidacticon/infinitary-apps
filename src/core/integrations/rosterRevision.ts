@@ -4,7 +4,7 @@ import type { IntegrationActionSpec, IntegrationConnection } from "./binding";
 import { checkGrant } from "./connectionRows";
 import { IntegrationRefusal } from "./serviceTypes";
 import type { IntegrationSettingsStore } from "./store";
-import { actionSignature } from "./yeses";
+import { actionSignature } from "../yeses/integrationYeses";
 
 /**
  * What an MCP row's on actions were when a view drew them (`actionsRevision`):
