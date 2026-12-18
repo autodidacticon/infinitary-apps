@@ -103,4 +103,14 @@ test("a single action's press the home has not answered leaves the Every action 
   expect(every("ask")?.getAttribute("aria-pressed")).toBe("false");
   held[1]?.(false);
   await vi.waitFor(() => expect(every("ask")?.getAttribute("aria-pressed")).toBe("true"));
+
+  // Allow then Ask on write_a before either reply: the newest press matches the stored rule,
+  // but the first is still in flight, so Ask for all must stay unsettled.
+  await userEvent.click(page.getByRole("button", { name: "write_a: Asks you" }));
+  await userEvent.click(page.getByRole("button", { name: "write_a: Always allowed" }));
+  await expect.element(page.getByRole("button", { name: "write_a: Asks you" })).toBeVisible();
+  expect(every("ask")?.getAttribute("aria-pressed")).toBe("false");
+  held[2]?.(true);
+  held[3]?.(false);
+  await vi.waitFor(() => expect(every("ask")?.getAttribute("aria-pressed")).toBe("true"));
 });

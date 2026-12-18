@@ -1282,17 +1282,13 @@ function IntegrationActions({
     onRule: (name: string, allowed: boolean) => given.current.onRule(name, allowed),
   }));
   const asker = integration.asker;
-  const shownRule = (action: IntegrationActionView) => {
-    const rule = action.enabled ? pressed.get(pressKey(integration.id, action.name)) : undefined;
-    return rule && rule !== action.rule ? rule : undefined;
-  };
   return (
     <>
       <AskerLine integration={integration} />
       {onRules && (
         <EveryAction
           integration={integration}
-          settling={(action) => shownRule(action) !== undefined}
+          settling={(action) => pressed.has(pressKey(integration.id, action.name))}
           onRules={onRules}
         />
       )}
