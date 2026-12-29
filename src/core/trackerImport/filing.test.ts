@@ -337,7 +337,7 @@ describe("a stale release", () => {
     const old = await plan(done);
     expect(old.release).toHaveLength(1);
     await importOnce(done);
-    expect(() => fileImport(tasks, old, ctx())).toThrow(StaleImportPlan);
+    expect(() => fileImport(tasks, { ...old, entries: [] }, ctx())).toThrow(StaleImportPlan);
   });
 });
 
