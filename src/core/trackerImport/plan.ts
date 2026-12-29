@@ -33,6 +33,9 @@ export type FiledImport = {
   role: EntryRole;
   /** Started work is never replaced: a crewmate holds it. */
   active?: boolean;
+  /** The words it holds now, so a write can tell an edit made since the preview. */
+  title?: string;
+  goal?: string;
   /** Closed tasks are never recreated or edited: closing one was the captain's or the import's own release. */
   closed?: boolean;
 };
@@ -264,6 +267,7 @@ export function planImport(
     if (
       entry.action === "unchanged" &&
       !entry.filed?.closed &&
+      !entry.filed?.active &&
       entry.waitsOn.some((on) => entries.get(on)?.supersedes)
     )
       entry.action = "update";

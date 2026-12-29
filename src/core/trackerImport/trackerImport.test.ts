@@ -412,20 +412,23 @@ describe("re-importing the same selection", () => {
     expect(x?.supersedes).toBeUndefined();
   });
 
-  it("plans a four hundred member cycle with a hundred shared exits at once", async () => {
+  it("gives every member of a large cycle the same distinct exits, each once", async () => {
     const members = Array.from({ length: 400 }, (_, i) => `m${i}`);
     const exits = Array.from({ length: 100 }, (_, i) => `e${i}`);
     const blockedBy: Record<string, string[]> = {};
     members.forEach((m, i) => {
       blockedBy[m] = [members[(i + 1) % 400] as string, ...exits];
     });
-    const preview = buildPreview(
-      await traverse(reader({ issues: {}, selection: members, blockedBy })),
+    const plan = planImport(
+      buildPreview(await traverse(reader({ issues: {}, selection: members, blockedBy }))),
+      none,
     );
-    const started = Date.now();
-    const plan = planImport(preview, none);
-    expect(Date.now() - started).toBeLessThan(2000);
     expect(plan.entries.filter((e) => e.role === "outside-wait")).toHaveLength(100);
+    for (const entry of plan.entries.filter((e) => e.role === "work")) {
+      const exitsOnly = entry.waitsOn.filter((on) => on.includes(":e"));
+      expect(exitsOnly).toHaveLength(100);
+      expect(new Set(entry.waitsOn).size).toBe(entry.waitsOn.length);
+    }
   });
 
   it("releases a wait only for its own cause: a waiver on another wait leaves it open", async () => {

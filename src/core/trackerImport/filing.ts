@@ -49,6 +49,11 @@ export type Filed = {
   updated: { sourceId: string; task: string }[];
   /** Passive waits closed because the tracker shows the work done, or the captain proceeded anyway. */
   released: { sourceId: string; task: string }[];
+  /**
+   * Host-written waits between two imported tasks that the tracker no longer shows. An after-merge step
+   * writes the same link, so the import cannot tell them apart: it keeps them and lists them for clearance.
+   */
+  keptWaits: { sourceId: string; task: string; waitsOn: string }[];
 };
 
 const WAIT_REASON =
@@ -78,6 +83,8 @@ export function findFiled(
       role: role ?? "work",
       closed: record.status === "done" || record.status === "dropped",
       active: record.status === "active",
+      title: record.title,
+      goal: record.goal ?? "",
     });
   }
   return found;
@@ -111,7 +118,7 @@ function markersFor(tasks: TaskService, id: string, entry: PlanEntry): string[] 
   ];
 }
 
-/** A wait the import linked itself: written by the host, from an imported task. */
+/** A wait that may be the import's own: written by the host, from an imported task. */
 function ownsWait(tasks: TaskService, blockerId: string, waiterId: string): boolean {
   return (
     isImportTask(tasks, blockerId) &&
@@ -139,7 +146,7 @@ function matchesPlan(tasks: TaskService, record: TaskRecord, filed: FiledImport)
  * passive waits the plan releases. All in one write.
  */
 export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingContext): Filed {
-  const result: Filed = { created: [], updated: [], released: [] };
+  const result: Filed = { created: [], updated: [], released: [], keptWaits: [] };
   const markerHolders = (sourceId: string): string[] =>
     tasks.select({ marker: importMarker(sourceId), limit: 2, skip: 0 }).ids;
   tasks.atomic(
@@ -191,19 +198,30 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
         taskOf.set(entry.sourceId, have);
         if (entry.action !== "update" || entry.filed.closed) continue;
         // An operation takes no field edit; its words stay as filed and its markers carry the new state.
+        // A title or goal edited since the preview is newer than the plan: refuse, never overwrite.
+        if (
+          !passive &&
+          entry.filed.title !== undefined &&
+          (have.title !== entry.filed.title || (have.goal ?? "") !== (entry.filed.goal ?? ""))
+        )
+          throw new StaleImportPlan(entry.sourceId);
         if (!passive)
           tasks.updateFields(
             have.id,
             { title: entry.title, goal: goalOf(entry, ctx.fence) },
             "host",
           );
-        // Waits the import linked change to exactly the plan's; a wait someone else added stays.
+        // Missing waits are linked; a wait the tracker no longer shows is kept and reported, never unlinked.
         const wanted = new Set(waits.map((t) => t.id));
         const linked = new Set<string>();
         for (const blocker of tasks.graph.waitingOn(have.id)) {
           linked.add(blocker.id);
           if (!wanted.has(blocker.id) && ownsWait(tasks, blocker.id, have.id))
-            tasks.graph.unlink(blocker.id, have.id, "blocks", "host");
+            result.keptWaits.push({
+              sourceId: entry.sourceId,
+              task: have.key,
+              waitsOn: blocker.key,
+            });
         }
         for (const blocker of waits)
           if (blocker.status !== "done" && !linked.has(blocker.id))
@@ -236,10 +254,9 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
  * was (its writer and close hold), so a wait someone else added is not lost.
  */
 function retire(tasks: TaskService, old: TaskRecord, now: TaskRecord): void {
-  // The graph owner moves each wait with its writer, close hold and declared merge requirement.
-  for (const link of tasks.graph.linksFrom(old.id).filter((l) => l.type === "blocks"))
-    if (!tasks.graph.carryWait(old.id, link.toId, now.id, link.actor, Date.now()))
-      throw new StaleImportPlan(now.id);
+  // The graph owner's replaced-by link moves the live waits both ways, with each one's writer,
+  // close hold and declared merge requirement: waiters of the old task and its own prerequisites.
+  tasks.graph.link(old.id, now.id, "replaced-by", "host");
   // The identity ends but the title's provenance stays: a retired title is still the tracker's words.
   tasks.replaceMarkers(
     old.id,

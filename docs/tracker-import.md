@@ -87,7 +87,10 @@ A passive task is released only by its own cause: the tracker shows that issue d
 A wait that a waiver on another wait left out of the plan stays open, and so does what other work still waits on.
 Each wait is a `blocks` link, with no limit on how many one issue has.
 Each task keeps markers for its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, and its role.
-A wait the import linked is a `blocks` link written by the host between two imported tasks, so a re-import unlinks only those, however many there are, and keeps markers and waits someone else added.
+A re-import adds the waits the tracker now shows and unlinks none.
+A host-written `blocks` link between two imported tasks that the tracker no longer shows could be the import's or an after-merge step's,
+so the import keeps it and lists it as a kept wait for the captain to clear,
+and it keeps markers and waits someone else added.
 A re-import finds each task by its identity marker, so it creates nothing twice, and updates a changed title, goal or wait set in place.
 A closed wait whose issue is open again, and a task whose role crossed between work and a passive wait, are replaced by a new task under the same identity.
 The old one keeps its history and is dropped, and every wait on it moves to the new task through the graph owner, with its writer, close hold and declared merge requirement.

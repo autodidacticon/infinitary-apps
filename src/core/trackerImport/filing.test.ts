@@ -94,7 +94,7 @@ describe("re-importing through the task owner", () => {
     expect(first.filed.created).toHaveLength(3);
     const before = tasks.select({ marker_prefix: "ti:", limit: 50, skip: 0 }).total;
     const second = await importOnce(chain);
-    expect(second.filed).toEqual({ created: [], updated: [], released: [] });
+    expect(second.filed).toEqual({ created: [], updated: [], released: [], keptWaits: [] });
     expect(tasks.select({ marker_prefix: "ti:", limit: 50, skip: 0 }).total).toBe(before);
   });
 
@@ -111,7 +111,11 @@ describe("re-importing through the task owner", () => {
     expect(second.filed.created).toEqual([]);
     expect(task("a")?.id).toBe(aBefore);
     expect(task("a")?.title).toContain("Renamed");
-    expect(tasks.graph.waitingOn(aBefore as string).map((t) => t.id)).toEqual([task("c")?.id]);
+    expect(tasks.graph.waitingOn(aBefore as string).map((t) => t.id)).toEqual([
+      task("b")?.id,
+      task("c")?.id,
+    ]);
+    expect(second.filed.keptWaits.map((w) => w.waitsOn)).toEqual([task("b")?.key]);
   });
 
   it("never touches a task the captain closed", async () => {
@@ -127,7 +131,7 @@ describe("re-importing through the task owner", () => {
       selection: ["a"],
       blockedBy: {},
     });
-    expect(second.filed).toEqual({ created: [], updated: [], released: [] });
+    expect(second.filed).toEqual({ created: [], updated: [], released: [], keptWaits: [] });
   });
 });
 
@@ -271,7 +275,7 @@ describe("a re-import keeps what is not its own", () => {
       selection: ["a", "o"],
       blockedBy: { a: [], b: [] },
     });
-    expect(tasks.graph.waitingOn(a.id).map((t) => t.id)).toEqual([other.id]);
+    expect(tasks.graph.waitingOn(a.id).map((t) => t.id)).toEqual([task("b")?.id, other.id]);
     expect(tasks.markersOf(a.id)).toContain("mine");
     const saved = tasks.get(a.id);
     expect(saved?.prompt).toContain("Renamed upstream");
@@ -335,6 +339,39 @@ describe("replacing a wait and the waits left of it", () => {
   });
 });
 
+describe("replacing a wait that has its own prerequisites", () => {
+  it("keeps a prerequisite someone added on the retired row", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce({ issues: {}, selection: ["a"], blockedBy: { a: ["b"] } });
+    const old = task("b") as NonNullable<ReturnType<typeof task>>;
+    const prereq = tasks.create({
+      id: "prereq",
+      title: "Review the design",
+      prompt: "x",
+      repoId: null,
+      actor: "captain",
+    });
+    tasks.graph.link(prereq.id, old.id, "blocks", "captain");
+    await importOnce({ issues: {}, selection: ["a", "b"], blockedBy: { a: ["b"] } });
+    const now = task("b") as NonNullable<ReturnType<typeof task>>;
+    expect(now.id).not.toBe(old.id);
+    expect(tasks.graph.waitingOn(now.id).map((t) => t.id)).toEqual([prereq.id]);
+  });
+});
+
+describe("an edit made after the preview", () => {
+  it("is never overwritten by the approved update", async () => {
+    const { plan, importOnce, task, tasks, ctx } = setup();
+    const spec: Spec = { issues: {}, selection: ["a"], blockedBy: {} };
+    await importOnce(spec);
+    const stale = await plan({ ...spec, issues: { a: { title: "From the tracker" } } });
+    const row = task("a") as NonNullable<ReturnType<typeof task>>;
+    tasks.updateFields(row.id, { title: "Edited by the captain" }, "captain");
+    expect(() => fileImport(tasks, stale, ctx())).toThrow(StaleImportPlan);
+    expect(tasks.get(row.id)?.title).toBe("Edited by the captain");
+  });
+});
+
 describe("a stale release", () => {
   it("does not close a wait a newer import already released", async () => {
     const { importOnce, plan, tasks, ctx } = setup();
@@ -348,12 +385,35 @@ describe("a stale release", () => {
 });
 
 describe("many waits", () => {
-  it("still removes one the tracker dropped past a hundred and twenty", async () => {
+  it("keeps a wait the tracker dropped, past a hundred and twenty, and lists it for clearance", async () => {
     const { importOnce, task, tasks } = setup();
     const ids = Array.from({ length: 130 }, (_, i) => `b${i}`);
     await importOnce({ issues: {}, selection: ["a"], blockedBy: { a: ids } });
-    await importOnce({ issues: {}, selection: ["a"], blockedBy: { a: ids.slice(0, 129) } });
-    expect(tasks.graph.waitingOn((task("a") as { id: string }).id)).toHaveLength(129);
+    const again = await importOnce({
+      issues: {},
+      selection: ["a"],
+      blockedBy: { a: ids.slice(0, 129) },
+    });
+    expect(tasks.graph.waitingOn((task("a") as { id: string }).id)).toHaveLength(130);
+    expect(again.filed.keptWaits.map((w) => w.waitsOn)).toEqual([task("b129")?.key]);
+  });
+
+  it("keeps a host wait between two imported tasks that the tracker does not show", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce({ issues: {}, selection: ["a", "z"], blockedBy: {} });
+    tasks.graph.link(
+      (task("z") as { id: string }).id,
+      (task("a") as { id: string }).id,
+      "blocks",
+      "host",
+    );
+    const again = await importOnce({
+      issues: { a: { title: "Renamed upstream" } },
+      selection: ["a", "z"],
+      blockedBy: {},
+    });
+    expect(tasks.graph.waitingOn((task("a") as { id: string }).id)).toHaveLength(1);
+    expect(again.filed.keptWaits).toHaveLength(1);
   });
 
   it("carries a shared deep blocker found across dependency pages through preview and filing", async () => {

@@ -57,6 +57,7 @@ import { unnamedBackgroundWork } from "./jobWakes";
 import { lostComputer, lostStartLine, lostTwiceReason, type StartStep } from "./lostStarts";
 import { namedModelDiffers, namedModelServed } from "./namedModel";
 import { heldForPremium, PremiumUnasked, stopUnaskedPremium } from "./premiumHold";
+import { servedTaskTitle } from "./readerData";
 import { heldForGo, keepAskedGo } from "./readyGo";
 import { ReasoningHolds } from "./reasoningHolds";
 import { RequestedStarts } from "./requestedStarts";
@@ -1586,7 +1587,7 @@ export class CrewStarts {
             {
               facts: {
                 kind: "queued-started",
-                task: { id: taskId, title: record.title },
+                task: { id: taskId, title: this.servedTitle(taskId, record.title) },
                 model,
                 asked: true,
               },
@@ -1604,7 +1605,7 @@ export class CrewStarts {
           {
             facts: {
               kind: "queued-started",
-              task: { id: taskId, title: record.title },
+              task: { id: taskId, title: this.servedTitle(taskId, record.title) },
               model,
             },
           },
@@ -1629,7 +1630,7 @@ export class CrewStarts {
           taskId,
           this.settle.failedWake(
             {
-              task: { id: taskId, title: record?.title ?? originalTitle },
+              task: { id: taskId, title: this.servedTitle(taskId, record?.title ?? originalTitle) },
               error: capWithOverflow(
                 options.requested?.behind ? startFailureReason(caught) : message,
                 "queue-start-failure",
@@ -1682,6 +1683,11 @@ export class CrewStarts {
    * express every way out. The ordinary wake dedupe expires after an ack;
    * the edge's once-name lasts as long as this wait does.
    */
+  /** A task's title in a notice the first mate's model reads: an imported one is marked as outside data. */
+  private servedTitle(id: string, title: string): string {
+    return servedTaskTitle({ id, title }, this.core.options.tasks.graph, "line");
+  }
+
   wakeDeadGate(record: TaskRecord, dead: TaskRecord): void {
     const generation = this.core.options.tasks.graph.deadWaitGeneration(record.id, dead.id);
     if (!generation) return;
@@ -1690,8 +1696,16 @@ export class CrewStarts {
         once: `dead-gate:${dead.id}:${generation}`,
         facts: {
           kind: "dead-gate",
-          task: { id: record.id, key: record.key || record.id, title: record.title },
-          blocker: { id: dead.id, key: dead.key || dead.id, title: dead.title },
+          task: {
+            id: record.id,
+            key: record.key || record.id,
+            title: this.servedTitle(record.id, record.title),
+          },
+          blocker: {
+            id: dead.id,
+            key: dead.key || dead.id,
+            title: this.servedTitle(dead.id, dead.title),
+          },
           edgeGeneration: generation,
           closed: dead.closedReason ?? "dropped",
           ...(record.shape?.side_effect ? { sideEffect: true } : {}),
