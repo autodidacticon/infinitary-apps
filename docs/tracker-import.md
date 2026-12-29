@@ -90,14 +90,18 @@ Each task keeps markers for its identity (the source id hashed to fit a marker),
 A wait the import linked is a `blocks` link written by the host between two imported tasks, so a re-import unlinks only those, however many there are, and keeps markers and waits someone else added.
 A re-import finds each task by its identity marker, so it creates nothing twice, and updates a changed title, goal or wait set in place.
 A closed wait whose issue is open again, and a task whose role crossed between work and a passive wait, are replaced by a new task under the same identity.
-The old one keeps its history and is dropped, and every wait on it moves to the new task as it was, whoever added it.
-Work a crewmate already holds is never replaced.
+The old one keeps its history and is dropped, and every wait on it moves to the new task through the graph owner, with its writer, close hold and declared merge requirement.
+The old task keeps a retired identity marker (`tx:`), so its title stays marked as the tracker's words.
+Work a crewmate already holds is never replaced, relabelled or edited.
 A closed work task is left alone, and a filed work task whose issue finished or that the selection no longer reaches is listed for the captain and never closed.
 The write refuses, whole, a plan whose tasks changed since it was made (`StaleImportPlan`), whether it would create, replace, update or release them: an approval is for the state the preview saw.
 
 Titles and goals carry the tracker's own words.
 A goal puts them inside the outside-data fence; a title is the issue key and its title, kept as written for the captain.
-Every agent-facing reader of a task title (`servedTaskTitle`, the classifier's input and an agent's record queries) marks an imported task's title as outside data.
+Every agent-facing reader of a task title (`servedTaskTitle`,
+the classifier's input and basis,
+the built-on rows,
+and an agent's record queries and search excerpts) marks an imported task's title as outside data.
 
 Nothing writes back to the tracker and nothing polls it.
 
@@ -116,3 +120,7 @@ instance-scoped ids,
 the fence and a re-import.
 `filing.test.ts` files through a real `TaskService`: passive waits stay unready, a finish or waiver releases them, a re-import updates the same tasks, 25 waits all file.
 `adapters.test.ts` checks each reader's mapping, paging, read-only calls and fail-closed answers with answers shaped like the services'.
+
+A wait counts as the import's own when the host wrote it between two imported tasks;
+a wait an after-merge step wrote the same way between two imported tasks is indistinguishable,
+which is a known gap.
