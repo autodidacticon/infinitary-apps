@@ -147,9 +147,10 @@ export type TitleGraph = {
 
 /**
  * A copy of a wake's facts with every imported task's title served as the tracker's words, wherever
- * the facts name that task: `{ id, title }` or `{ key, title }` in any depth. One choke point for
- * every notice the first mate reads, so a later notice cannot forget it. A title already served
- * stays as it is.
+ * the facts name that task: `{ id, title }` or `{ key, title }` in any depth. The two queues that
+ * carry a typed wake to a model (`FirstmateAgent.notifyOp`, `CrewSteer.steerInternal`) each call it
+ * once, as the facts are built, so no title is served twice; a title is never judged marked from its
+ * own text, which the tracker writes. Marks inside the words are broken by the fence.
  */
 export function markImportedTitles<T>(
   value: T,
@@ -165,7 +166,7 @@ export function markImportedTitles<T>(
   for (const [name, inner] of Object.entries(record))
     out[name] = markImportedTitles(inner, graph, idOfKey);
   const title = record.title;
-  if (typeof title === "string" && fencedSpans(title).length === 0) {
+  if (typeof title === "string") {
     const id =
       typeof record.id === "string"
         ? record.id

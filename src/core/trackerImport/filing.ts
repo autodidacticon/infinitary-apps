@@ -1,6 +1,7 @@
 import { type Fence, fenced } from "@shared/outsideData";
 import { renderIntentBrief } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
+import { TaskGraphRefusal } from "../tasks/taskLinkWrites";
 import { TaskService } from "../tasks/taskService";
 import { IDENTITY_MARKER, RETIRED_MARKER } from "./model";
 import {
@@ -166,6 +167,7 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
   tasks.atomic(
     () => {
       const taskOf = new Map<string, TaskRecord>();
+      const surviving: { entry: PlanEntry; record: TaskRecord; waits: TaskRecord[] }[] = [];
       for (const entry of plan.entries) {
         const waits = entry.waitsOn
           .map((on) => taskOf.get(on))
@@ -195,13 +197,28 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
             repoId: ctx.repoId,
             ...(ctx.projectId ? { projectId: ctx.projectId } : {}),
             ...(ctx.parentId ? { parentId: ctx.parentId } : {}),
-            blockedBy: waits.filter((t) => t.status !== "done").map((t) => t.id),
+            // A replaced task's waits move over first, with their writers; the planned ones follow.
+            ...(old
+              ? {}
+              : { blockedBy: waits.filter((t) => t.status !== "done").map((t) => t.id) }),
             startPolicy: passive ? "on-request" : "when-ready",
             ...(passive ? { gate: { kind: "captain" as const, reason: WAIT_REASON } } : {}),
             actor: "host",
           });
-          if (old) retire(tasks, old, record);
-          keepAmbiguous(entry, record, waits);
+          if (old) {
+            retire(tasks, old, record);
+            const present = new Set(tasks.graph.waitingOn(record.id).map((t) => t.id));
+            for (const blocker of waits)
+              if (blocker.status !== "done" && !present.has(blocker.id))
+                try {
+                  tasks.graph.link(blocker.id, record.id, "blocks", "host");
+                } catch (caught) {
+                  // The moved waits and the planned ones close a cycle: the approval did not cover that.
+                  if (caught instanceof TaskGraphRefusal) throw new StaleImportPlan(entry.sourceId);
+                  throw caught;
+                }
+          }
+          surviving.push({ entry, record, waits });
           tasks.replaceMarkers(record.id, markersFor(tasks, record.id, entry), "host");
           taskOf.set(entry.sourceId, record);
           result.created.push({ sourceId: entry.sourceId, task: record.key });
@@ -212,7 +229,7 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
           throw new StaleImportPlan(entry.sourceId);
         taskOf.set(entry.sourceId, have);
         if (entry.filed.closed) continue;
-        keepAmbiguous(entry, have, waits);
+        surviving.push({ entry, record: have, waits });
         if (entry.action !== "update") continue;
         // An operation takes no field edit; its words stay as filed and its markers carry the new state.
         if (!passive)
@@ -242,6 +259,8 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
         });
         result.released.push({ sourceId, task: record.key });
       }
+      // Read from the graph as it ends, after every replacement moved its waits.
+      for (const { entry, record, waits } of surviving) keepAmbiguous(entry, record, waits);
     },
     () => {},
   );
@@ -259,12 +278,13 @@ function retire(tasks: TaskService, old: TaskRecord, now: TaskRecord): void {
   tasks.graph.link(old.id, now.id, "replaced-by", "host");
   // The owner leaves a wait whose move it refuses (a cycle) on the old row, which would stay blocked
   // after it is dropped; the approval did not cover losing that wait, so the whole write stops.
+  // A dropped prerequisite still stops a start and the owner does not move it, so it counts too.
   const live = (id: string) => {
     const r = tasks.get(id);
     return !!r && r.status !== "done" && r.status !== "dropped" && !TaskService.isDeliveryChild(r);
   };
   const stranded =
-    tasks.graph.waitingOn(old.id).some((t) => t.id !== now.id && live(t.id)) ||
+    tasks.graph.waitingOn(old.id).some((t) => t.id !== now.id && !TaskService.isDeliveryChild(t)) ||
     tasks.graph
       .linksFrom(old.id)
       .some((l) => l.type === "blocks" && l.toId !== now.id && live(l.toId));
