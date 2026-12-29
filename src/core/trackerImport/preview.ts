@@ -172,9 +172,13 @@ export function buildPreview(graph: ImportGraph): ImportPreview {
 }
 
 const STANDING_LABEL: Record<NodeStanding, string> = {
+  // i18n-exempt: preview text served to the agent that shows the card
   runnable: "Can run now",
+  // i18n-exempt: preview text served to the agent that shows the card
   waiting: "Waits on a blocker",
+  // i18n-exempt: preview text served to the agent that shows the card
   held: "Held: a branch above is incomplete or in a cycle",
+  // i18n-exempt: preview text served to the agent that shows the card
   done: "Done",
 };
 
@@ -189,15 +193,18 @@ export function renderPreview(preview: ImportPreview): string {
     if (group.length === 0) continue;
     lines.push(`${STANDING_LABEL[standing]} (${group.length}):`);
     for (const n of group) {
+      // i18n-exempt: preview text served to the agent that shows the card
       const where = n.selected ? "selected" : "outside the selection";
       const waits = [...n.inScopeBlockers, ...n.externalBlockers].map(label);
       lines.push(
+        // i18n-exempt: preview text served to the agent that shows the card
         `- ${n.key} ${n.title} [${where}]${waits.length ? ` blocked by ${waits.join(", ")}` : ""}${
           n.incomplete ? ` (incomplete: ${n.incomplete.reason}, ${n.incomplete.detail})` : ""
         }`,
       );
     }
   }
+  // i18n-exempt: preview text served to the agent that shows the card
   for (const cycle of preview.cycles) lines.push(`Cycle: ${cycle.map(label).join(" -> ")}`);
   return lines.join("\n");
 }

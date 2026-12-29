@@ -87,11 +87,13 @@ export function entryFingerprint(entry: {
   return shortHash(JSON.stringify([entry.title, entry.goal, [...entry.waitsOn].sort()]));
 }
 
+// i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
 const TRACKER_NAME = { linear: "Linear", jira: "Jira", "github-projects": "GitHub" } as const;
 
 function workGoal(preview: ImportPreview, node: PreviewNode): string {
   return [
     `${TRACKER_NAME[preview.tracker]} ${node.key}: ${node.title}`,
+    // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
     ...(node.url ? [`Source: ${node.url}`] : []),
     `Imported from the tracker; the tracker is never written to. Source id: ${node.sourceId}`,
   ].join("\n");
@@ -99,17 +101,24 @@ function workGoal(preview: ImportPreview, node: PreviewNode): string {
 
 function outsideGoal(preview: ImportPreview, node: PreviewNode): string {
   return [
+    // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
     `Waiting on ${TRACKER_NAME[preview.tracker]} ${node.key}: ${node.title}`,
+    // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
     ...(node.url ? [`Source: ${node.url}`] : []),
+    // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
     "This work sits outside the import's selection and is not finished. Nothing to build: the work that needs it waits here until the tracker shows it done, then a re-import or the captain closes this.",
+    // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
     `Source id: ${node.sourceId}`,
   ].join("\n");
 }
 
 function holdGoal(preview: ImportPreview, cause: PreviewNode): string {
   const why = cause.incomplete
-    ? `its blockers could not be read in full (${cause.incomplete.reason}: ${cause.incomplete.detail})`
-    : "it sits in a dependency cycle";
+    ? // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
+      `its blockers could not be read in full (${cause.incomplete.reason}: ${cause.incomplete.detail})`
+    : // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
+      "it sits in a dependency cycle";
+  // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
   return `Unresolved upstream of ${TRACKER_NAME[preview.tracker]} ${cause.key}: ${why}. Nothing to build: the work that needs this does not start until the captain proceeds anyway or the cause is fixed and the selection is imported again.`;
 }
 
@@ -181,6 +190,7 @@ export function planImport(
     }
     const role: EntryRole = n.selected ? "work" : "outside-wait";
     const title = cutText(
+      // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
       n.selected ? `${n.key}: ${n.title}` : `Waiting on ${n.key}: ${n.title}`,
       TASK_TITLE_MAX,
     );
@@ -197,6 +207,7 @@ export function planImport(
         id,
         "hold",
         holdParts.get(cause) as string,
+        // i18n-exempt: task titles and goals the import files; a crewmate reads them with the tracker's own English text
         cutText(`Unresolved: ${node.key}`, TASK_TITLE_MAX),
         holdGoal(preview, node),
         [],

@@ -46,7 +46,9 @@ function text(value: unknown): string {
 function ok(answer: HttpAnswer, what: string): unknown {
   if (answer.status >= 200 && answer.status < 300) return answer.body;
   if (answer.status === 401 || answer.status === 403 || answer.status === 404)
+    // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
     throw new BranchUnreadable("access-denied", `${what} answered ${answer.status}`);
+  // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
   throw new BranchUnreadable("unreadable", `${what} answered ${answer.status}`);
 }
 
@@ -65,6 +67,7 @@ export type LinearSelection =
   | { kind: "cycle"; id: string }
   | { kind: "milestone"; id: string };
 
+// i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
 const LINEAR_ISSUE = "id identifier title url updatedAt state { type }";
 const LINEAR_DONE = new Set(["completed", "canceled"]);
 // Relation types that carry no wait; any other type than `blocks` is reported, never guessed.
@@ -89,6 +92,7 @@ function graphqlData(answer: GraphqlAnswer, selection: boolean): Record<string, 
       code.includes("forbidden") ||
       code.includes("authentication") ||
       code.includes("authorization");
+    // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
     const message = first.message ?? "Linear refused the read";
     if (selection) throw new SelectionUnreadable(message);
     throw new BranchUnreadable(denied ? "access-denied" : "unreadable", message);
@@ -111,6 +115,7 @@ export function linearReader(read: GraphqlRead, selection: LinearSelection): Tra
       const issues = obj(obj(data[edge]).issues);
       if (!data[edge])
         throw new SelectionUnreadable(
+          // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
           `Linear ${selection.kind} ${selection.id} was not found or not readable`,
         );
       return { issues: list(issues.nodes).map(linearIssue), next: nextCursor(issues.pageInfo) };
@@ -120,6 +125,7 @@ export function linearReader(read: GraphqlRead, selection: LinearSelection): Tra
       const data = graphqlData(await read(query, { id, after: cursor ?? null }), false);
       const issue = obj(data.issue);
       if (!data.issue)
+        // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
         throw new BranchUnreadable("access-denied", `Linear issue ${id} is not readable`);
       const relations = obj(issue.inverseRelations);
       const blockers: SourceIssue[] = [];
@@ -130,6 +136,7 @@ export function linearReader(read: GraphqlRead, selection: LinearSelection): Tra
         else if (!LINEAR_PLAIN.has(type))
           throw new BranchUnreadable(
             "unsupported-link",
+            // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
             `Linear relation type ${type || "unknown"}`,
           );
       }
@@ -176,6 +183,7 @@ export function jiraReader(get: GetCall, selection: JiraSelection, site = ""): T
     async select(cursor) {
       if (selection.kind === "jql") {
         const path = `/rest/api/3/search/jql?jql=${encodeURIComponent(selection.jql)}&fields=${JIRA_FIELDS}&maxResults=100${cursor ? `&nextPageToken=${encodeURIComponent(cursor)}` : ""}`;
+        // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
         const body = obj(selectionOk(await get(path), "Jira search"));
         return {
           issues: list(body.issues).map((i) => jiraIssue(i, site)),
@@ -184,6 +192,7 @@ export function jiraReader(get: GetCall, selection: JiraSelection, site = ""): T
       }
       const start = Number(cursor ?? 0);
       const path = `/rest/agile/1.0/${selection.kind}/${encodeURIComponent(selection.id)}/issue?fields=${JIRA_FIELDS}&maxResults=100&startAt=${start}`;
+      // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
       const body = obj(selectionOk(await get(path), `Jira ${selection.kind}`));
       const issues = list(body.issues).map((i) => jiraIssue(i, site));
       const total = Number(body.total ?? 0);
@@ -199,6 +208,7 @@ export function jiraReader(get: GetCall, selection: JiraSelection, site = ""): T
       // Jira returns an issue's links whole, so there is only the first page.
       void cursor;
       const path = `/rest/api/3/issue/${encodeURIComponent(id)}?fields=issuelinks,updated,${JIRA_FIELDS}`;
+      // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
       const body = obj(ok(await get(path), `Jira issue ${id}`));
       const blockers: SourceIssue[] = [];
       for (const raw of list(obj(body.fields).issuelinks)) {
@@ -260,6 +270,7 @@ export function githubProjectsReader(get: GetCall, selection: GithubSelection): 
         answer.status === 403 || answer.status === 404
           ? ". A private project needs the opt-in to read Projects data."
           : "";
+      // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
       const items = list(selectionOk(answer, "GitHub project items", hint));
       const issues: SourceIssue[] = [];
       for (const item of items) {
@@ -272,12 +283,14 @@ export function githubProjectsReader(get: GetCall, selection: GithubSelection): 
     async blockedBy(id, cursor) {
       const place = places.get(id);
       if (!place)
+        // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
         throw new BranchUnreadable("unreadable", `GitHub issue ${id} has no known repository`);
       const path =
         cursor ??
         `/repos/${place.owner}/${place.repo}/issues/${place.number}/dependencies/blocked_by?per_page=100`;
       const answer = await get(path);
       const blockers: SourceIssue[] = [];
+      // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
       for (const raw of list(ok(answer, `GitHub issue ${id}`))) {
         const r = obj(raw);
         // The dependency answer names the repository by url or `repository_url`.
@@ -289,6 +302,7 @@ export function githubProjectsReader(get: GetCall, selection: GithubSelection): 
         else
           throw new BranchUnreadable(
             "unsupported-link",
+            // i18n-exempt: refusal text served to the agent that previews the import, and GraphQL and request text sent to the tracker
             "a blocker GitHub did not name by repository",
           );
       }

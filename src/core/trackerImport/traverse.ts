@@ -48,6 +48,7 @@ async function allPages(
       return {
         ok: false,
         reason: "changed-mid-read",
+        // i18n-exempt: reason served to the agent that shows the preview
         detail: "the issue changed while its blockers were being read",
         partial: issues,
       };
@@ -58,6 +59,7 @@ async function allPages(
       return {
         ok: false,
         reason: "unreadable",
+        // i18n-exempt: reason served to the agent that shows the preview
         detail: "the tracker repeated a page cursor",
         partial: issues,
       };
@@ -67,6 +69,7 @@ async function allPages(
   return {
     ok: false,
     reason: "cap-reached",
+    // i18n-exempt: reason served to the agent that shows the preview
     detail: `more than ${MAX_PAGES_PER_READ} pages`,
     partial: issues,
   };
@@ -112,6 +115,7 @@ export async function traverse(
           issue: blocker,
           selected: false,
           blockedBy: [],
+          // i18n-exempt: reason served to the agent that shows the preview
           incomplete: { reason: "cap-reached", detail: `the ${max} issue limit was reached` },
         });
         continue;
