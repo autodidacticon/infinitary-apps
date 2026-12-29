@@ -20,6 +20,8 @@ export type SourceIssue = {
 
 export type IssuePage = {
   issues: SourceIssue[];
+  /** Set when part of the page could not be read: the readable issues stay in `issues`, the branch is incomplete. */
+  unread?: { reason: IncompleteReason; detail: string } | undefined;
   /** The cursor of the next page; absent on the last. */
   next?: string | undefined;
   /**
@@ -63,15 +65,20 @@ export class SelectionUnreadable extends Error {
  */
 export interface TrackerReader {
   readonly tracker: TrackerKind;
+  /**
+   * The tracker instance the ids belong to: a Jira site's host, a Linear
+   * workspace, a GitHub host. The same numeric id in two instances is two issues.
+   */
+  readonly instance: string;
   /** One page of the issues the selection (an epic, board, sprint or saved view) names. */
   select(cursor?: string): Promise<IssuePage>;
   /** One page of the issues that block `id`. */
   blockedBy(id: string, cursor?: string): Promise<IssuePage>;
 }
 
-/** The id a source issue keeps across imports. */
-export function sourceId(tracker: TrackerKind, id: string): string {
-  return `${tracker}:${id}`;
+/** The id a source issue keeps across imports, scoped to its tracker instance. */
+export function sourceId(tracker: TrackerKind, instance: string, id: string): string {
+  return `${tracker}:${instance}:${id}`;
 }
 
 export type GraphNode = {
@@ -85,6 +92,7 @@ export type GraphNode = {
 
 export type ImportGraph = {
   tracker: TrackerKind;
+  instance: string;
   /** By the issue's stable id (not its `sourceId`). */
   nodes: Map<string, GraphNode>;
   /** Selected ids in the order the tracker listed them. */

@@ -10,59 +10,103 @@ Jira Cloud or GitHub Projects,
 with every upstream blocker the connection can read,
 into a preview,
 and files tasks and their waits only after the captain approves it (issue #3375).
-Its code is `src/core/trackerImport/`; it files through the plan chain (`docs/task-graph.md`), so approval, `start_plan` and the task graph stay the only writers.
+Its code is `src/core/trackerImport/`.
+It files through the task owner (`TaskService`), the one writer of tasks, links and markers, never through a plan card's chain, which amends only parts that are still unfiled.
 
 ## Reading
 
 - A reader (`TrackerReader`) has two reads, `select` and `blockedBy`, and no write.
   `linearReader` takes a GraphQL read that must be a `query`; `jiraReader` and `githubProjectsReader` take a `GetCall` that only makes GET requests.
   The calls come from the connection the captain already granted, so an import adds no sign-in and no broader scope.
-- `traverse` reads the selection, then follows blocked-by links breadth first across every open issue it reaches, each stable issue id once.
-  It exhausts every page of every read.
-- A finished issue is recorded and its own blockers are not read: it blocks nothing.
+- Every reader names its tracker instance (a Jira site's host, a Linear workspace, a GitHub host).
+  A source id is `tracker:instance:id`, with the tracker's own stable id: the same number on two Jira sites is two issues.
+  An issue with no stable id is a gap, never matched by a human key.
+- `traverse` reads the selection, then follows blocked-by links breadth first across every open issue it reaches, each stable issue id once, exhausting every page.
+  A finished issue is recorded and its own blockers are not read: it blocks nothing.
+- The read budget counts from the first selected issue: 500 issues, or 200 pages of one list.
+  Issues past it are recorded unread and marked incomplete.
 - A branch that cannot be read to its end keeps its issue marked incomplete with a reason:
   `access-denied`,
-  `unsupported-link` (a Linear relation type the reader does not know),
-  `changed-mid-read` (a page's revision differs from the first page's),
-  `cap-reached` (the issue limit,
-  500,
-  or 200 pages of one read) or `unreadable` (including a repeated page cursor).
+  `unsupported-link`,
+  `changed-mid-read` (a page's revision differs from the first page's,
+  or the tracker reported the issue both finished and open),
+  `cap-reached` or `unreadable`.
+  An answer that is not the documented shape (no relations list, a non-final page with no cursor, a non-list body) is `unreadable`, not empty.
+  Readable blockers on a partly unreadable page are kept.
 - A selection that cannot be read throws `SelectionUnreadable`; nothing is previewed.
   A private GitHub project's refusal says that Projects data needs the opt-in read; the app's GitHub sign-in does not request `read:project`.
+- Linear: `blocks` relations are waits; `related`, `similar` and `duplicate` are not; any other type marks the branch incomplete.
+- Jira: a link is read by its link type id, from the site's configured types.
+  Atlassian's built-in Blocks is a wait (the issue on the inward side blocks); Relates, Duplicate and Cloners are not.
+  A custom type is a wait only when the caller lists it in `blocking` with its blocker side, and a gap (`unsupported-link`) unless listed in `blocking` or `ignore`.
+  Boards and sprints are read from `/rest/software/1.0/{board|sprint}/{id}/issue` with page tokens,
+  since Atlassian retires the offset-based agile routes on January 30,
+  2027;
+  saved filters use the JQL search with page tokens.
+  The software route path follows Atlassian's published replacement and has not been checked against a live site.
+- GitHub Projects: project items come from the Projects REST endpoints; with a `view` number only that saved view's items are read.
+  Blockers come from the Issues dependencies endpoint.
 
 ## Preview
 
 `buildPreview` returns every issue with a standing, the directed links, the cycles and the incomplete branches.
-Strongly connected components are cycles; the links inside one are left out, so a cycle is never drawn as a wait chain.
+Strongly connected components are cycles; a cycle's own links stay in the preview and the cycle is listed as members that wait on one another, not as a path.
 
 - runnable: nothing open blocks it and every branch above it was read.
 - waiting: an open blocker, in the selection or outside it, holds it.
 - held: it, or an open issue above it, is incomplete or in a cycle.
 - done.
 
+`renderPreview` puts every word the tracker wrote inside the outside-data fence (`docs/integrations.md`,
+"Data from outside";
+label `tracker-data`),
+so it reads as evidence and never as an instruction.
+
 ## Filing
 
-`planImport` turns the preview and the tasks earlier imports filed (found by `importMarker`, which holds the tracker's stable id) into entries:
+`planImport` turns the preview and the tasks earlier imports filed (found by their markers) into entries, in an order where every wait comes first:
 
 - each selected open issue is work, waiting on its open blockers;
-- each open blocker outside the selection that work reaches is an outside wait (a task of kind `retrieval` that builds nothing;
-  the work behind it waits on it until the captain closes it or a re-import reports it done);
-- work that is itself incomplete or in a cycle also waits on a hold entry.
-- `approval.waive` names issue ids whose standing the captain chose to proceed past; nothing waits on a waived issue and no entry is filed for a waived outside blocker.
-- A re-import compares each entry's fingerprint (title, goal and the source ids it waits on) with the filed one: `unchanged` files nothing, `update` becomes a `PlanChange`, a new entry becomes a part.
-  A filed task whose issue finished, or that this selection no longer reaches, is listed and left alone.
+- each open blocker outside the selection that work waits on is an outside wait;
+- work that is itself incomplete or in a cycle also waits on a hold;
+- a cycle's members wait on their blockers outside the cycle, never on each other, so no circular wait is filed and no known wait is dropped;
+- `approval.waive` names source ids the captain chose to proceed past: nothing waits on a waived issue, a waived member of work needs no hold, and no entry is filed for a waived outside blocker.
+  A waiver never waives another issue's wait.
 
-`toPlanChain` gives the plan card's parts and the changes.
+`fileImport` writes the plan in one write through `TaskService`.
+Work is created `when-ready`.
+Outside waits and holds are passive: created on request with a captain gate, so the scheduler never starts them and no answer can release what waits on them.
+They are released only by a re-import that sees the tracker show the issue done,
+or whose approval waives it,
+which closes the wait or unlinks it;
+each wait is a `blocks` link,
+with no limit on how many one issue has.
+Each task keeps three markers: its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, and its role.
+A re-import finds each task by its identity marker,
+so it creates nothing twice,
+updates a changed title,
+goal or wait set in place,
+leaves a closed task alone,
+lists a filed work task whose issue finished or that the selection no longer reaches,
+and never closes either.
+
+Titles and goals carry the tracker's own words.
+A goal puts them inside the outside-data fence; a title is the issue key and its title.
+
 Nothing writes back to the tracker and nothing polls it.
 
 ## Tests
 
-`src/core/trackerImport/trackerImport.test.ts` runs the acceptance checks against an in-memory tracker:
+`src/core/trackerImport/trackerImport.test.ts` runs the traversal,
+preview and plan against an in-memory tracker:
 a chain several levels outside the selection,
 a shared blocker,
 a cycle,
 paginated,
 unreadable,
-changing and capped branches,
-and a re-import.
-`adapters.test.ts` checks each reader's mapping, paging and read-only calls with answers shaped like the services'.
+changing,
+capped and reopened branches,
+instance-scoped ids,
+the fence and a re-import.
+`filing.test.ts` files through a real `TaskService`: passive waits stay unready, a finish or waiver releases them, a re-import updates the same tasks, 25 waits all file.
+`adapters.test.ts` checks each reader's mapping, paging, read-only calls and fail-closed answers with answers shaped like the services'.

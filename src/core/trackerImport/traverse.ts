@@ -4,6 +4,7 @@ import {
   type ImportGraph,
   type IncompleteReason,
   type IssuePage,
+  SelectionUnreadable,
   type SourceIssue,
   type TrackerReader,
 } from "./model";
@@ -12,66 +13,74 @@ export const DEFAULT_MAX_ISSUES = 500;
 export const MAX_PAGES_PER_READ = 200;
 
 export type TraverseOptions = {
-  /** Most issues recorded in all; the rest of the frontier is marked incomplete. */
+  /** Most issues recorded in all; the rest are recorded unread and marked incomplete. */
   maxIssues?: number;
 };
 
-type Read<T> = { ok: true; value: T } | { ok: false; reason: IncompleteReason; detail: string };
+type Gap = { reason: IncompleteReason; detail: string };
 
 /**
- * Every page of one list, or why it stopped. A repeated cursor, a page cap
- * and a changed revision between pages each end the read as incomplete, never
- * as a short list read as whole.
+ * Every page of one list, with the gap that stopped it when one did. A
+ * repeated cursor, a page cap, a changed revision between pages and a page
+ * the reader could not fully read each end as a gap, never as a short list
+ * read as whole. A selection read throws its failure instead: with no
+ * selection there is nothing to preview.
  */
 async function allPages(
   fetchPage: (cursor?: string) => Promise<IssuePage>,
-): Promise<Read<SourceIssue[]> & { partial: SourceIssue[] }> {
+  selection: boolean,
+): Promise<{ issues: SourceIssue[]; gap?: Gap }> {
   const issues: SourceIssue[] = [];
   const seen = new Set<string>();
   let revision: string | undefined;
   let cursor: string | undefined;
+  let gap: Gap | undefined;
   for (let page = 0; page < MAX_PAGES_PER_READ; page++) {
     let got: IssuePage;
     try {
       got = await fetchPage(cursor);
     } catch (error) {
+      if (selection) {
+        if (error instanceof SelectionUnreadable) throw error;
+        throw new SelectionUnreadable(error instanceof Error ? error.message : String(error));
+      }
       if (error instanceof BranchUnreadable)
-        return { ok: false, reason: error.reason, detail: error.message, partial: issues };
+        return { issues, gap: { reason: error.reason, detail: error.message } };
       return {
-        ok: false,
-        reason: "unreadable",
-        detail: error instanceof Error ? error.message : String(error),
-        partial: issues,
+        issues,
+        // i18n-exempt: reason served to the agent that shows the preview
+        gap: {
+          reason: "unreadable",
+          detail: error instanceof Error ? error.message : String(error),
+        },
       };
     }
     if (page > 0 && got.revision !== revision)
+      // i18n-exempt: reason served to the agent that shows the preview
       return {
-        ok: false,
-        reason: "changed-mid-read",
-        // i18n-exempt: reason served to the agent that shows the preview
-        detail: "the issue changed while its blockers were being read",
-        partial: issues,
+        issues,
+        gap: {
+          reason: "changed-mid-read",
+          detail: "the issue changed while its blockers were being read",
+        },
       };
     revision = got.revision;
     issues.push(...got.issues);
-    if (got.next === undefined) return { ok: true, value: issues, partial: issues };
+    gap ??= got.unread;
+    if (got.next === undefined) return { issues, ...(gap ? { gap } : {}) };
     if (seen.has(got.next))
+      // i18n-exempt: reason served to the agent that shows the preview
       return {
-        ok: false,
-        reason: "unreadable",
-        // i18n-exempt: reason served to the agent that shows the preview
-        detail: "the tracker repeated a page cursor",
-        partial: issues,
+        issues,
+        gap: { reason: "unreadable", detail: "the tracker repeated a page cursor" },
       };
     seen.add(got.next);
     cursor = got.next;
   }
   return {
-    ok: false,
-    reason: "cap-reached",
+    issues,
     // i18n-exempt: reason served to the agent that shows the preview
-    detail: `more than ${MAX_PAGES_PER_READ} pages`,
-    partial: issues,
+    gap: { reason: "cap-reached", detail: `more than ${MAX_PAGES_PER_READ} pages` },
   };
 }
 
@@ -79,9 +88,11 @@ async function allPages(
  * Reads the selection, then follows blocked-by links upstream breadth first
  * across every reachable open issue, once each however many paths reach it.
  * A finished issue is recorded but its own blockers are not read: it blocks
- * nothing, so what is upstream of it cannot hold work. A branch the reader
- * could not read, or that the issue cap cut, keeps its node marked
- * `incomplete`. A selection that cannot be read throws what the reader threw.
+ * nothing, so what is upstream of it cannot hold work. The issue limit counts
+ * from the first selected issue: an issue past it is recorded unread and
+ * marked incomplete. An issue seen finished in one read and open in another
+ * is treated as open and marked changed mid-read. A selection that cannot be
+ * read throws `SelectionUnreadable`.
  */
 export async function traverse(
   reader: TrackerReader,
@@ -89,40 +100,58 @@ export async function traverse(
 ): Promise<ImportGraph> {
   const max = options.maxIssues ?? DEFAULT_MAX_ISSUES;
   const nodes = new Map<string, GraphNode>();
-  const selected = await allPages((cursor) => reader.select(cursor));
-  if (!selected.ok) throw new BranchUnreadable(selected.reason, selected.detail);
-  const selection: string[] = [];
   const queue: string[] = [];
-  for (const issue of selected.value) {
-    if (nodes.has(issue.id)) continue;
-    nodes.set(issue.id, { issue, selected: true, blockedBy: [] });
-    selection.push(issue.id);
-    queue.push(issue.id);
+  const readAlready = new Set<string>();
+
+  /** Records one observation of an issue; true when it is new and should be read. */
+  const observe = (issue: SourceIssue, selected: boolean): boolean => {
+    const known = nodes.get(issue.id);
+    if (known) {
+      if (known.issue.done !== issue.done) {
+        // A finished issue that is open elsewhere is open: blockers behind it may hold work.
+        known.issue = { ...known.issue, done: false };
+        // i18n-exempt: reason served to the agent that shows the preview
+        known.incomplete ??= {
+          reason: "changed-mid-read",
+          detail: "the tracker reported it both finished and open",
+        };
+        queue.push(issue.id);
+      }
+      if (selected) known.selected = true;
+      return false;
+    }
+    if (nodes.size >= max && !issue.done) {
+      nodes.set(issue.id, {
+        issue,
+        selected,
+        blockedBy: [],
+        // i18n-exempt: reason served to the agent that shows the preview
+        incomplete: { reason: "cap-reached", detail: `the ${max} issue limit was reached` },
+      });
+      return false;
+    }
+    nodes.set(issue.id, { issue, selected, blockedBy: [] });
+    return true;
+  };
+
+  const selected = await allPages((cursor) => reader.select(cursor), true);
+  const selection: string[] = [];
+  for (const issue of selected.issues) {
+    const isNew = !nodes.has(issue.id);
+    if (observe(issue, true) && isNew) queue.push(issue.id);
+    if (isNew) selection.push(issue.id);
   }
   for (let at = 0; at < queue.length; at++) {
     const id = queue[at] as string;
     const node = nodes.get(id) as GraphNode;
-    if (node.issue.done) continue;
-    const read = await allPages((cursor) => reader.blockedBy(id, cursor));
-    const blockers = read.ok ? read.value : read.partial;
-    if (!read.ok) node.incomplete = { reason: read.reason, detail: read.detail };
-    for (const blocker of blockers) {
+    if (node.issue.done || readAlready.has(id)) continue;
+    readAlready.add(id);
+    const read = await allPages((cursor) => reader.blockedBy(id, cursor), false);
+    if (read.gap) node.incomplete = read.gap;
+    for (const blocker of read.issues) {
       if (!node.blockedBy.includes(blocker.id)) node.blockedBy.push(blocker.id);
-      if (nodes.has(blocker.id)) continue;
-      if (nodes.size >= max && !blocker.done) {
-        // The frontier is cut here: this issue is known but its own blockers are not read.
-        nodes.set(blocker.id, {
-          issue: blocker,
-          selected: false,
-          blockedBy: [],
-          // i18n-exempt: reason served to the agent that shows the preview
-          incomplete: { reason: "cap-reached", detail: `the ${max} issue limit was reached` },
-        });
-        continue;
-      }
-      nodes.set(blocker.id, { issue: blocker, selected: false, blockedBy: [] });
-      if (nodes.size <= max || blocker.done) queue.push(blocker.id);
+      if (observe(blocker, false)) queue.push(blocker.id);
     }
   }
-  return { tracker: reader.tracker, nodes, selection };
+  return { tracker: reader.tracker, instance: reader.instance, nodes, selection };
 }
