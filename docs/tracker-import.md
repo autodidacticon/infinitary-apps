@@ -93,7 +93,8 @@ so the import keeps it and lists it as a kept wait for the captain to clear,
 and it keeps markers and waits someone else added.
 A re-import finds each task by its identity marker, so it creates nothing twice, and updates a changed title, goal or wait set in place.
 A closed wait whose issue is open again, and a task whose role crossed between work and a passive wait, are replaced by a new task under the same identity.
-The old one keeps its history and is dropped, and every wait on it moves to the new task through the graph owner, with its writer, close hold and declared merge requirement.
+The old one keeps its history and is dropped, and every live wait of it, in both directions, moves to the new task through the graph owner, with its writer, close hold and declared merge requirement.
+If the owner cannot move one (the new wait would close a cycle), the whole write refuses, because the old task would stay blocked after it is dropped.
 The old task keeps a retired identity marker (`tx:`), so its title stays marked as the tracker's words.
 Work a crewmate already holds is never replaced, relabelled or edited.
 A closed work task is left alone, and a filed work task whose issue finished or that the selection no longer reaches is listed for the captain and never closed.
@@ -124,6 +125,12 @@ the fence and a re-import.
 `filing.test.ts` files through a real `TaskService`: passive waits stay unready, a finish or waiver releases them, a re-import updates the same tasks, 25 waits all file.
 `adapters.test.ts` checks each reader's mapping, paging, read-only calls and fail-closed answers with answers shaped like the services'.
 
-A wait counts as the import's own when the host wrote it between two imported tasks;
-a wait an after-merge step wrote the same way between two imported tasks is indistinguishable,
-which is a known gap.
+A host-written wait between two imported tasks might be the import's or an after-merge step's,
+so a re-import never removes one:
+it lists every such wait the tracker does not show as a kept wait,
+whether or not the task changed.
+
+Every notice the first mate reads names a task by its title;
+the first mate's notice queue serves an imported task's title as the tracker's words wherever the notice names it by id or key,
+so a notice type added later is covered (`markImportedTitles`).
+The visible title is unchanged.

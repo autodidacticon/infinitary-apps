@@ -1,7 +1,7 @@
 import { type Fence, fenced } from "@shared/outsideData";
 import { renderIntentBrief } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
-import type { TaskService } from "../tasks/taskService";
+import { TaskService } from "../tasks/taskService";
 import { IDENTITY_MARKER, RETIRED_MARKER } from "./model";
 import {
   type EntryRole,
@@ -136,7 +136,10 @@ function matchesPlan(tasks: TaskService, record: TaskRecord, filed: FiledImport)
     markers.includes(`${FINGERPRINT_MARKER}${filed.fingerprint}`) &&
     markers.includes(`${ROLE_MARKER}${filed.role}`) &&
     closed === (filed.closed ?? false) &&
-    (record.status === "active") === (filed.active ?? false)
+    (record.status === "active") === (filed.active ?? false) &&
+    // A title or goal edited since the preview is newer than the plan: no write may overwrite or retire it.
+    (filed.title === undefined ||
+      (record.title === filed.title && (record.goal ?? "") === (filed.goal ?? "")))
   );
 }
 
@@ -149,6 +152,17 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
   const result: Filed = { created: [], updated: [], released: [], keptWaits: [] };
   const markerHolders = (sourceId: string): string[] =>
     tasks.select({ marker: importMarker(sourceId), limit: 2, skip: 0 }).ids;
+  // A wait the tracker does not show that the import cannot tell from an after-merge step's: kept, reported.
+  const keepAmbiguous = (entry: PlanEntry, record: TaskRecord, waits: TaskRecord[]): void => {
+    const wanted = new Set(waits.map((t) => t.id));
+    for (const blocker of tasks.graph.waitingOn(record.id))
+      if (!wanted.has(blocker.id) && ownsWait(tasks, blocker.id, record.id))
+        result.keptWaits.push({
+          sourceId: entry.sourceId,
+          task: record.key,
+          waitsOn: blocker.key,
+        });
+  };
   tasks.atomic(
     () => {
       const taskOf = new Map<string, TaskRecord>();
@@ -187,6 +201,7 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
             actor: "host",
           });
           if (old) retire(tasks, old, record);
+          keepAmbiguous(entry, record, waits);
           tasks.replaceMarkers(record.id, markersFor(tasks, record.id, entry), "host");
           taskOf.set(entry.sourceId, record);
           result.created.push({ sourceId: entry.sourceId, task: record.key });
@@ -196,15 +211,10 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
         if (!entry.filed || !matchesPlan(tasks, have, entry.filed))
           throw new StaleImportPlan(entry.sourceId);
         taskOf.set(entry.sourceId, have);
-        if (entry.action !== "update" || entry.filed.closed) continue;
+        if (entry.filed.closed) continue;
+        keepAmbiguous(entry, have, waits);
+        if (entry.action !== "update") continue;
         // An operation takes no field edit; its words stay as filed and its markers carry the new state.
-        // A title or goal edited since the preview is newer than the plan: refuse, never overwrite.
-        if (
-          !passive &&
-          entry.filed.title !== undefined &&
-          (have.title !== entry.filed.title || (have.goal ?? "") !== (entry.filed.goal ?? ""))
-        )
-          throw new StaleImportPlan(entry.sourceId);
         if (!passive)
           tasks.updateFields(
             have.id,
@@ -212,17 +222,7 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
             "host",
           );
         // Missing waits are linked; a wait the tracker no longer shows is kept and reported, never unlinked.
-        const wanted = new Set(waits.map((t) => t.id));
-        const linked = new Set<string>();
-        for (const blocker of tasks.graph.waitingOn(have.id)) {
-          linked.add(blocker.id);
-          if (!wanted.has(blocker.id) && ownsWait(tasks, blocker.id, have.id))
-            result.keptWaits.push({
-              sourceId: entry.sourceId,
-              task: have.key,
-              waitsOn: blocker.key,
-            });
-        }
+        const linked = new Set(tasks.graph.waitingOn(have.id).map((t) => t.id));
         for (const blocker of waits)
           if (blocker.status !== "done" && !linked.has(blocker.id))
             tasks.graph.link(blocker.id, have.id, "blocks", "host");
@@ -257,6 +257,18 @@ function retire(tasks: TaskService, old: TaskRecord, now: TaskRecord): void {
   // The graph owner's replaced-by link moves the live waits both ways, with each one's writer,
   // close hold and declared merge requirement: waiters of the old task and its own prerequisites.
   tasks.graph.link(old.id, now.id, "replaced-by", "host");
+  // The owner leaves a wait whose move it refuses (a cycle) on the old row, which would stay blocked
+  // after it is dropped; the approval did not cover losing that wait, so the whole write stops.
+  const live = (id: string) => {
+    const r = tasks.get(id);
+    return !!r && r.status !== "done" && r.status !== "dropped" && !TaskService.isDeliveryChild(r);
+  };
+  const stranded =
+    tasks.graph.waitingOn(old.id).some((t) => t.id !== now.id && live(t.id)) ||
+    tasks.graph
+      .linksFrom(old.id)
+      .some((l) => l.type === "blocks" && l.toId !== now.id && live(l.toId));
+  if (stranded) throw new StaleImportPlan(old.key);
   // The identity ends but the title's provenance stays: a retired title is still the tracker's words.
   tasks.replaceMarkers(
     old.id,

@@ -412,12 +412,12 @@ describe("re-importing the same selection", () => {
     expect(x?.supersedes).toBeUndefined();
   });
 
-  it("gives every member of a large cycle the same distinct exits, each once", async () => {
+  it("gives every member of a large cycle the waits that any member has out of the cycle", async () => {
     const members = Array.from({ length: 400 }, (_, i) => `m${i}`);
     const exits = Array.from({ length: 100 }, (_, i) => `e${i}`);
     const blockedBy: Record<string, string[]> = {};
     members.forEach((m, i) => {
-      blockedBy[m] = [members[(i + 1) % 400] as string, ...exits];
+      blockedBy[m] = [members[(i + 1) % 400] as string, exits[i % 100] as string];
     });
     const plan = planImport(
       buildPreview(await traverse(reader({ issues: {}, selection: members, blockedBy }))),

@@ -145,6 +145,38 @@ export type TitleGraph = {
   importedTitle?(id: string): boolean;
 };
 
+/**
+ * A copy of a wake's facts with every imported task's title served as the tracker's words, wherever
+ * the facts name that task: `{ id, title }` or `{ key, title }` in any depth. One choke point for
+ * every notice the first mate reads, so a later notice cannot forget it. A title already served
+ * stays as it is.
+ */
+export function markImportedTitles<T>(
+  value: T,
+  graph: TitleGraph,
+  idOfKey: (key: string) => string | undefined,
+): T {
+  if (Array.isArray(value)) return value.map((v) => markImportedTitles(v, graph, idOfKey)) as T;
+  if (typeof value !== "object" || value === null) return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  const record = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [name, inner] of Object.entries(record))
+    out[name] = markImportedTitles(inner, graph, idOfKey);
+  const title = record.title;
+  if (typeof title === "string" && fencedSpans(title).length === 0) {
+    const id =
+      typeof record.id === "string"
+        ? record.id
+        : typeof record.key === "string"
+          ? idOfKey(record.key)
+          : undefined;
+    if (id && graph.importedTitle?.(id)) out.title = servedTaskTitle({ id, title }, graph, "line");
+  }
+  return out as T;
+}
+
 /** Whether an unsafe data reader wrote a task's title (`TaskGraph.titleOrigins`). */
 export function readerWroteTitle(taskId: string, graph: TitleGraph): boolean {
   if (graph.importedTitle?.(taskId)) return true;
