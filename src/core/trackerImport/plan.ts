@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Fence } from "@shared/outsideData";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
+import { IDENTITY_MARKER } from "./model";
 import type { ImportPreview, PreviewNode } from "./preview";
 
 /**
@@ -30,6 +31,8 @@ export type FiledImport = {
   /** `fingerprint` of what it was filed or last updated with. */
   fingerprint: string;
   role: EntryRole;
+  /** Started work is never replaced: a crewmate holds it. */
+  active?: boolean;
   /** Closed tasks are never recreated or edited: closing one was the captain's or the import's own release. */
   closed?: boolean;
 };
@@ -70,7 +73,7 @@ export type ImportPlan = {
   /** Entries in an order where every wait comes before the entry that has it. */
   entries: PlanEntry[];
   /** Filed passive waits and holds the import no longer needs: the tracker shows the work done, or the captain waived it. Closing them releases what waited. */
-  release: { sourceId: string; task: string }[];
+  release: { sourceId: string; task: string; filed: FiledImport }[];
   /** Filed work whose issue finished upstream: left for the captain to close, never dropped by the import. */
   finishedUpstream: string[];
   /** Filed by an earlier import, no longer reached by this selection: reported, never changed. */
@@ -85,11 +88,8 @@ export type ImportPlan = {
 export function importMarker(sourceId: string): string {
   return `${IDENTITY_MARKER}${createHash("sha256").update(sourceId).digest("hex").slice(0, 40)}`;
 }
-export const IDENTITY_MARKER = "ti:";
 export const FINGERPRINT_MARKER = "tf:";
 export const ROLE_MARKER = "tr:";
-/** Packs the waits the import itself linked on a task, so a re-import unlinks only those. */
-export const OWNED_MARKER = "tw:";
 
 export function fingerprintOf(parts: readonly string[], waitsOn: readonly string[]): string {
   return createHash("sha256")
@@ -133,6 +133,12 @@ export function planImport(
     if (wanted.has(id)) continue;
     wanted.add(id);
     for (const on of links.get(id) ?? []) if (!waived.has(on)) todo.push(on);
+    // A cycle's exits are the whole component's, whichever member a waiver named.
+    const here = cycleOf.get(id);
+    if (here)
+      for (const m of here)
+        for (const on of links.get(m) ?? [])
+          if (cycleOf.get(on) !== here && !waived.has(on)) todo.push(on);
   }
 
   const entries = new Map<string, PlanEntry>();
@@ -151,6 +157,7 @@ export function planImport(
     // between work and a passive wait, cannot hold or carry this open issue again: a new task does.
     const replaced =
       have !== undefined &&
+      !have.active &&
       (have.closed ? !(have.role === "work" && !passive) : (have.role !== "work") !== passive);
     entries.set(sourceId, {
       sourceId,
@@ -283,7 +290,7 @@ export function planImport(
       waivedSources.has(cause.sourceId) ||
       (isHold && cause.selected && !cause.incomplete && !cause.inCycle)
     )
-      release.push({ sourceId: key, task: have.task });
+      release.push({ sourceId: key, task: have.task, filed: have });
     else notReached.push(key);
   }
   return { entries: ordered, release, finishedUpstream, notReached };

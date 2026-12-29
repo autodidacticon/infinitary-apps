@@ -139,10 +139,15 @@ export function servedTaskTitle(
   return form === "answer" ? readerSavedAnswer(key, task.title) : readerSavedLine(key, task.title);
 }
 
-export type TitleGraph = { titleOrigins(id: string): readonly Origin[] };
+export type TitleGraph = {
+  titleOrigins(id: string): readonly Origin[];
+  /** An import filed the task: its title is the tracker's words. */
+  importedTitle?(id: string): boolean;
+};
 
 /** Whether an unsafe data reader wrote a task's title (`TaskGraph.titleOrigins`). */
 export function readerWroteTitle(taskId: string, graph: TitleGraph): boolean {
+  if (graph.importedTitle?.(taskId)) return true;
   return graph.titleOrigins(taskId).some((origin) => origin.shape?.unsafe_data_reader === true);
 }
 

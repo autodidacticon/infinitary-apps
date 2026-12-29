@@ -10,6 +10,7 @@ import type { TaskEventActor } from "../storage/taskEventStore";
 import type { ClosedBlocker, TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
+import { IDENTITY_MARKER } from "../trackerImport/model";
 import type { ApprovedVersion } from "../workspace/stackedBase";
 import { holdingWaits } from "./holdingWaits";
 import { type FirstmateGo, gateAfterEventWait } from "./queueWait";
@@ -453,6 +454,11 @@ export class TaskGraph {
    * task: a task another was closed into also has that link, and keeps its
    * own title. `servedTaskTitle` reads it.
    */
+  /** Whether an import filed this task, so its title is the tracker's words. */
+  importedTitle(id: string): boolean {
+    return this.writer.store.markers.of(id).some((m) => m.startsWith(IDENTITY_MARKER));
+  }
+
   titleOrigins(id: string): TaskRecord[] {
     const origins: TaskRecord[] = [];
     const seen = new Set<string>();
@@ -478,6 +484,9 @@ export class TaskGraph {
     const held: Record<string, number> = {};
     const readers = this.writer.store.shapes.readerTasks();
     for (const id of readers) held[id] = READER_HOLD.words;
+    // A title an import filed is the tracker's words: held back from a query like a reader's.
+    for (const id of this.writer.store.markers.withPrefix(IDENTITY_MARKER))
+      held[id] = (held[id] ?? 0) | READER_HOLD.title;
     const seen = new Set<string>();
     let frontier = readers.flatMap((id) =>
       this.writer.links.listTo(id, "discovered-from").map((link) => link.fromId),

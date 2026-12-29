@@ -76,6 +76,9 @@ export interface TrackerReader {
   blockedBy(id: string, cursor?: string): Promise<IssuePage>;
 }
 
+/** The marker prefix of a task an import filed: its identity, the source id hashed to fit a marker. */
+export const IDENTITY_MARKER = "ti:";
+
 /** The id a source issue keeps across imports, scoped to its tracker instance. */
 export function sourceId(tracker: TrackerKind, instance: string, id: string): string {
   return `${tracker}:${instance}:${id}`;

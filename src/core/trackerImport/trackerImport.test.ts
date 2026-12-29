@@ -361,7 +361,9 @@ describe("re-importing the same selection", () => {
       buildPreview(await traverse(reader({ ...spec, issues: { x: { done: true } } }))),
       filed,
     );
-    expect(finished.release).toEqual([{ sourceId: sid("x"), task: filed.get(sid("x"))?.task }]);
+    expect(finished.release).toMatchObject([
+      { sourceId: sid("x"), task: filed.get(sid("x"))?.task },
+    ]);
   });
 
   it("never recreates or edits a task that is closed", async () => {

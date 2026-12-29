@@ -86,18 +86,18 @@ the scheduler never starts it and no answer can release what waits on it.
 A passive task is released only by its own cause: the tracker shows that issue done, the captain waived that issue, or the gap or cycle a hold stood for is gone.
 A wait that a waiver on another wait left out of the plan stays open, and so does what other work still waits on.
 Each wait is a `blocks` link, with no limit on how many one issue has.
-Each task keeps markers for its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, its role, and the waits the import linked.
+Each task keeps markers for its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, and its role.
+A wait the import linked is a `blocks` link written by the host between two imported tasks, so a re-import unlinks only those, however many there are, and keeps markers and waits someone else added.
 A re-import finds each task by its identity marker, so it creates nothing twice, and updates a changed title, goal or wait set in place.
-It unlinks only waits it recorded linking and keeps markers and waits someone else added.
-A closed wait whose issue is open again,
-and a task whose role crossed between work and a passive wait,
-are replaced by a new task under the same identity;
-the old one keeps its history and is dropped.
+A closed wait whose issue is open again, and a task whose role crossed between work and a passive wait, are replaced by a new task under the same identity.
+The old one keeps its history and is dropped, and every wait on it moves to the new task as it was, whoever added it.
+Work a crewmate already holds is never replaced.
 A closed work task is left alone, and a filed work task whose issue finished or that the selection no longer reaches is listed for the captain and never closed.
-The write refuses, whole, a plan whose tasks changed since it was made (`StaleImportPlan`): an approval is for the tasks the preview saw.
+The write refuses, whole, a plan whose tasks changed since it was made (`StaleImportPlan`), whether it would create, replace, update or release them: an approval is for the state the preview saw.
 
 Titles and goals carry the tracker's own words.
-A goal puts them inside the outside-data fence; a title is the issue key and its title.
+A goal puts them inside the outside-data fence; a title is the issue key and its title, kept as written for the captain.
+Every agent-facing reader of a task title (`servedTaskTitle`, the classifier's input and an agent's record queries) marks an imported task's title as outside data.
 
 Nothing writes back to the tracker and nothing polls it.
 

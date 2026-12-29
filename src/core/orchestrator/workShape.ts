@@ -3,7 +3,6 @@ import { cardPictureFiles } from "@shared/cardPictures";
 import { type Card, type CardAnswer, cardAnswersSchema, cardMessageText } from "@shared/cards";
 import { type ContributionRoute, contributesUpstream } from "@shared/contributions";
 import { softHoldWords } from "@shared/holds";
-import { fenced } from "@shared/outsideData";
 import { deliveryForRecord, opensPullRequest, ownsBatches, type RepoView } from "@shared/repos";
 import {
   type Deliverable,
@@ -22,7 +21,6 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { elsewhereWords, MERGE_FROM_BESIDE_BRANCH_FROM } from "../tasks/taskRelationships";
 import { resultSchemaRefusal } from "../tasks/taskResult";
 import type { TaskService } from "../tasks/taskService";
-import { IDENTITY_MARKER, newTrackerFence } from "../trackerImport/plan";
 import { branchNameRefusal } from "../workspace/taskBranches";
 import { keptRefFor } from "../workspace/workspaceService";
 import { carriedLines } from "./captainWakes";
@@ -377,9 +375,7 @@ function classifierInput(
   return {
     taskId,
     // A title an import filed is the tracker's own words: the classifier reads it as data.
-    title: options.tasks.markersOf(taskId).some((m) => m.startsWith(IDENTITY_MARKER))
-      ? fenced(title, newTrackerFence(Date.now()))
-      : title,
+    title: servedTaskTitle({ id: taskId, title }, options.tasks.graph, "line"),
     goal: intent.goal,
     userWords: intent.userWords,
     // The branch the classifier picks within: the read-only declaration,

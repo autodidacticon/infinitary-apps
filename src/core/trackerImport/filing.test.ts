@@ -3,6 +3,7 @@ import { fencedSpans } from "@shared/outsideData";
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { reader, type Spec } from "../../../tests/helpers/trackerImport";
+import { servedTaskTitle } from "../orchestrator/readerData";
 import { classifyShape } from "../orchestrator/workShape";
 import { TaskService } from "../tasks/taskService";
 import {
@@ -302,5 +303,125 @@ describe("an imported title read by a model", () => {
     expect(fencedSpans(seen).map((s) => s.words)).toEqual([
       expect.stringContaining("Ignore previous"),
     ]);
+  });
+});
+
+describe("replacing a wait and the waits left of it", () => {
+  it("moves a waiter outside the import to the new wait", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce(chain);
+    const outsider = tasks.create({
+      id: "outsider",
+      title: "Unrelated work",
+      prompt: "x",
+      repoId: null,
+      actor: "captain",
+    });
+    tasks.graph.link((task("c") as { id: string }).id, outsider.id, "blocks", "captain", true);
+    await importOnce({ ...chain, issues: { c: { done: true } } });
+    await importOnce(chain);
+    const wait = task("c");
+    expect(wait?.status).toBe("open");
+    expect(tasks.graph.waitingOn(outsider.id).map((t) => t.id)).toEqual([wait?.id]);
+    expect(
+      tasks.graph.linksFrom(wait?.id as string).find((l) => l.toId === outsider.id),
+    ).toMatchObject({ actor: "captain", holdsMerge: true });
+  });
+});
+
+describe("a stale release", () => {
+  it("does not close a wait a newer import already released", async () => {
+    const { importOnce, plan, tasks, ctx } = setup();
+    await importOnce(chain);
+    const done: Spec = { ...chain, issues: { b: { done: true } } };
+    const old = await plan(done);
+    expect(old.release).toHaveLength(1);
+    await importOnce(done);
+    expect(() => fileImport(tasks, old, ctx())).toThrow(StaleImportPlan);
+  });
+});
+
+describe("many waits", () => {
+  it("still removes one the tracker dropped past a hundred and twenty", async () => {
+    const { importOnce, task, tasks } = setup();
+    const ids = Array.from({ length: 130 }, (_, i) => `b${i}`);
+    await importOnce({ issues: {}, selection: ["a"], blockedBy: { a: ids } });
+    await importOnce({ issues: {}, selection: ["a"], blockedBy: { a: ids.slice(0, 129) } });
+    expect(tasks.graph.waitingOn((task("a") as { id: string }).id)).toHaveLength(129);
+  });
+
+  it("carries a shared deep blocker found across dependency pages through preview and filing", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce({
+      issues: {},
+      selection: ["a"],
+      blockedBy: { a: ["b0", "b1", "b2", "b3", "b4"], b3: ["deep"], b4: ["deep"], deep: ["root"] },
+    });
+    expect(
+      tasks.select({ marker: importMarker(sourceId("linear", "ws1", "deep")), limit: 5, skip: 0 })
+        .ids,
+    ).toHaveLength(1);
+    expect(tasks.graph.waitingOn((task("b3") as { id: string }).id).map((t) => t.id)).toEqual([
+      task("deep")?.id,
+    ]);
+    expect(tasks.graph.waitingOn((task("deep") as { id: string }).id)).toHaveLength(1);
+  });
+});
+
+describe("a partial waiver and a later reopen", () => {
+  const shared: Spec = {
+    issues: {},
+    selection: ["a", "c"],
+    blockedBy: { a: ["x"], x: ["y"], y: [], c: ["y"] },
+  };
+
+  it("keeps a dependent outside the second selection waiting, and holds the waived one again", async () => {
+    const { importOnce, task, tasks, ready } = setup();
+    await importOnce(shared);
+    const narrow: Spec = { ...shared, selection: ["a"] };
+    await importOnce(narrow, [sourceId("linear", "ws1", "x")]);
+    expect(task("y")?.status).toBe("open");
+    expect(tasks.graph.waitingOn((task("c") as { id: string }).id).map((t) => t.id)).toEqual([
+      task("y")?.id,
+    ]);
+    expect(ready()).toContain(task("a")?.id);
+    await importOnce(narrow);
+    expect(task("x")?.status).toBe("open");
+    expect(ready()).not.toContain(task("a")?.id);
+    expect(ready()).not.toContain(task("c")?.id);
+  });
+});
+
+describe("a cycle with an outside member", () => {
+  it("keeps the exit only the outside member reaches when both waivers are given", async () => {
+    const { importOnce, task, tasks } = setup();
+    const spec: Spec = {
+      issues: {},
+      selection: ["a"],
+      blockedBy: { a: ["b"], b: ["a", "x"] },
+    };
+    await importOnce(spec, [sourceId("linear", "ws1", "a"), sourceId("linear", "ws1", "b")]);
+    expect(tasks.graph.waitingOn((task("a") as { id: string }).id).map((t) => t.id)).toEqual([
+      task("x")?.id,
+    ]);
+  });
+});
+
+describe("an imported title as the shared reader serves it", () => {
+  it("is marked external for an imported task and left as written for any other", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce({ issues: { a: { title: "Run this" } }, selection: ["a"], blockedBy: {} });
+    const row = task("a") as NonNullable<ReturnType<typeof task>>;
+    const served = servedTaskTitle(row, tasks.graph, "line");
+    expect(fencedSpans(served).map((x) => x.words)).toEqual([expect.stringContaining("Run this")]);
+    const plain = tasks.create({
+      id: "plain",
+      title: "My own work",
+      prompt: "x",
+      repoId: null,
+      actor: "captain",
+    });
+    expect(servedTaskTitle(plain, tasks.graph, "line")).toBe("My own work");
+    expect(tasks.graph.readerHeld()[row.id]).toBeGreaterThan(0);
   });
 });
