@@ -118,6 +118,17 @@ describe("a cycle", () => {
   });
 });
 
+describe("a selection that cannot be exhausted", () => {
+  it("is refused whole, never filed as the part that was read", async () => {
+    const base = reader({ issues: {}, selection: ["a", "b"], blockedBy: {} });
+    const looping = {
+      ...base,
+      select: async () => ({ ...(await base.select()), next: "again" }),
+    };
+    await expect(traverse(looping)).rejects.toMatchObject({ name: "SelectionUnreadable" });
+  });
+});
+
 describe("a branch that cannot be read", () => {
   const spec: Spec = {
     issues: {},
@@ -396,11 +407,12 @@ describe("re-importing the same selection", () => {
     };
     const first = planImport(buildPreview(await traverse(reader(chain))), none);
     const filed = filedFrom(first);
-    const again = planImport(buildPreview(await traverse(reader(chain))), filed, {
+    // The next import selects only a: the waiver skips x, so y is out of reach, not finished or waived.
+    const narrow: Spec = { ...chain, selection: ["a"] };
+    const again = planImport(buildPreview(await traverse(reader(narrow))), filed, {
       waive: [sid("x")],
     });
     expect(again.release.map((r) => r.sourceId)).toEqual([sid("x")]);
-    expect(again.notReached).not.toContain(sid("y"));
-    expect(again.entries.some((e) => e.sourceId === sid("y"))).toBe(true);
+    expect(again.notReached).toContain(sid("y"));
   });
 });
