@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Fence } from "@shared/outsideData";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
-import { IDENTITY_MARKER } from "./model";
+import { IDENTITY_MARKER, TRACKER_DATA_LABEL } from "./model";
 import type { ImportPreview, PreviewNode } from "./preview";
 
 /**
@@ -15,7 +15,7 @@ import type { ImportPreview, PreviewNode } from "./preview";
  */
 
 /** The label tracker-written words reach an agent under, between marks they could not forge. */
-export const TRACKER_DATA_FENCE = "tracker-data";
+export const TRACKER_DATA_FENCE = TRACKER_DATA_LABEL;
 
 /** A fresh fence for one import's words. */
 export function newTrackerFence(at: number): Fence {
@@ -125,6 +125,21 @@ export function planImport(
   // Which issues get a task: the selected open ones, plus every open blocker some such issue
   // waits on and the captain did not waive. Reach follows every link, a cycle's included, so a
   // blocker behind a cycle member is not lost; a wait is only filed where it cannot be circular.
+  // A component's distinct waits that leave it, read once however many members it has.
+  const exitCache = new Map<string[], string[]>();
+  const exitsOf = (cycle: string[]): string[] => {
+    let exits = exitCache.get(cycle);
+    if (!exits) {
+      const out = new Set<string>();
+      for (const m of cycle)
+        for (const on of links.get(m) ?? [])
+          if (cycleOf.get(on) !== cycle && !waived.has(on)) out.add(on);
+      exits = [...out];
+      exitCache.set(cycle, exits);
+    }
+    return exits;
+  };
+  const expanded = new Set<string[]>();
   const wanted = new Set<string>();
   const todo: string[] = [];
   for (const n of preview.nodes) if (n.selected && n.standing !== "done") todo.push(n.id);
@@ -133,12 +148,12 @@ export function planImport(
     if (wanted.has(id)) continue;
     wanted.add(id);
     for (const on of links.get(id) ?? []) if (!waived.has(on)) todo.push(on);
-    // A cycle's exits are the whole component's, whichever member a waiver named.
+    // A cycle's exits are the whole component's, whichever member a waiver named: queued once.
     const here = cycleOf.get(id);
-    if (here)
-      for (const m of here)
-        for (const on of links.get(m) ?? [])
-          if (cycleOf.get(on) !== here && !waived.has(on)) todo.push(on);
+    if (here && !expanded.has(here)) {
+      expanded.add(here);
+      todo.push(...exitsOf(here));
+    }
   }
 
   const entries = new Map<string, PlanEntry>();
@@ -169,7 +184,7 @@ export function planImport(
       action:
         !have || replaced
           ? "create"
-          : have.closed || (have.fingerprint === fingerprint && have.role === role)
+          : have.closed || have.active || (have.fingerprint === fingerprint && have.role === role)
             ? "unchanged"
             : "update",
       filed: replaced ? undefined : have,
@@ -184,12 +199,10 @@ export function planImport(
     const here = cycleOf.get(id);
     // A cycle member keeps the waits that leave the cycle from every member: the others' exits
     // are still blockers of the whole component, and waiving one member's hold waives only that.
-    const members = here ?? [id];
-    const exits = new Set<string>();
-    for (const m of members)
-      for (const on of links.get(m) ?? [])
-        if (wanted.has(on) && !waived.has(on) && !(here && cycleOf.get(on) === here)) exits.add(on);
-    const waitsOn = [...exits].sort().map((on) => (byId.get(on) as PreviewNode).sourceId);
+    const exits = here
+      ? exitsOf(here).filter((on) => wanted.has(on))
+      : (links.get(id) ?? []).filter((on) => wanted.has(on) && !waived.has(on));
+    const waitsOn = [...new Set(exits)].sort().map((on) => (byId.get(on) as PreviewNode).sourceId);
     const external = [
       `${n.key}: ${n.title}`,
       ...(n.url ? [n.url] : []),

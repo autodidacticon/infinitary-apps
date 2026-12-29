@@ -76,8 +76,17 @@ export interface TrackerReader {
   blockedBy(id: string, cursor?: string): Promise<IssuePage>;
 }
 
+/** The label tracker-written words carry between marks they could not forge. */
+export const TRACKER_DATA_LABEL = "tracker-data";
+
 /** The marker prefix of a task an import filed: its identity, the source id hashed to fit a marker. */
 export const IDENTITY_MARKER = "ti:";
+
+/**
+ * What a retired task keeps of its identity: no re-import finds it again, but its title is still
+ * the tracker's words, so the readers that mark imported titles still do.
+ */
+export const RETIRED_MARKER = "tx:";
 
 /** The id a source issue keeps across imports, scoped to its tracker instance. */
 export function sourceId(tracker: TrackerKind, instance: string, id: string): string {

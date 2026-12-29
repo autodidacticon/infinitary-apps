@@ -401,6 +401,33 @@ describe("re-importing the same selection", () => {
     expect(again.entries.find((e) => e.sourceId === sid("x"))?.action).toBe("create");
   });
 
+  it("never replaces or relabels work a crewmate holds", async () => {
+    const first = planImport(buildPreview(await traverse(reader(spec))), none);
+    const filed = filedFrom(first);
+    const old = filed.get(sid("x")) as FiledImport;
+    filed.set(sid("x"), { ...old, role: "work", active: true });
+    const again = planImport(buildPreview(await traverse(reader(spec))), filed);
+    const x = again.entries.find((e) => e.sourceId === sid("x"));
+    expect(x?.action).toBe("unchanged");
+    expect(x?.supersedes).toBeUndefined();
+  });
+
+  it("plans a four hundred member cycle with a hundred shared exits at once", async () => {
+    const members = Array.from({ length: 400 }, (_, i) => `m${i}`);
+    const exits = Array.from({ length: 100 }, (_, i) => `e${i}`);
+    const blockedBy: Record<string, string[]> = {};
+    members.forEach((m, i) => {
+      blockedBy[m] = [members[(i + 1) % 400] as string, ...exits];
+    });
+    const preview = buildPreview(
+      await traverse(reader({ issues: {}, selection: members, blockedBy })),
+    );
+    const started = Date.now();
+    const plan = planImport(preview, none);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(plan.entries.filter((e) => e.role === "outside-wait")).toHaveLength(100);
+  });
+
   it("releases a wait only for its own cause: a waiver on another wait leaves it open", async () => {
     const chain: Spec = {
       issues: {},

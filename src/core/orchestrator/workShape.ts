@@ -396,7 +396,7 @@ function classifierInput(
       ? {
           basis: {
             key: basis.key,
-            title: basis.title,
+            title: servedTaskTitle(basis, options.tasks.graph, "line"),
             outcomeHead: basis.outcomeSummary ?? basis.outcome ?? "",
           },
         }

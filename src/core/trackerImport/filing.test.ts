@@ -307,25 +307,31 @@ describe("an imported title read by a model", () => {
 });
 
 describe("replacing a wait and the waits left of it", () => {
-  it("moves a waiter outside the import to the new wait", async () => {
-    const { importOnce, task, tasks } = setup();
+  it("moves a waiter outside the import to the new wait, with its declared merge requirement", async () => {
+    const { importOnce, task, tasks, sid } = setup();
     await importOnce(chain);
+    const first = task("c") as NonNullable<ReturnType<typeof task>>;
     const outsider = tasks.create({
       id: "outsider",
       title: "Unrelated work",
       prompt: "x",
       repoId: null,
+      shape: { kind: "unclear", needs_merge: [first.key] },
       actor: "captain",
     });
-    tasks.graph.link((task("c") as { id: string }).id, outsider.id, "blocks", "captain", true);
+    tasks.graph.link(first.id, outsider.id, "blocks", "captain", true);
     await importOnce({ ...chain, issues: { c: { done: true } } });
     await importOnce(chain);
-    const wait = task("c");
-    expect(wait?.status).toBe("open");
-    expect(tasks.graph.waitingOn(outsider.id).map((t) => t.id)).toEqual([wait?.id]);
-    expect(
-      tasks.graph.linksFrom(wait?.id as string).find((l) => l.toId === outsider.id),
-    ).toMatchObject({ actor: "captain", holdsMerge: true });
+    const wait = task("c") as NonNullable<ReturnType<typeof task>>;
+    expect(wait.status).toBe("open");
+    expect(wait.id).not.toBe(first.id);
+    expect(tasks.graph.waitingOn(outsider.id).map((t) => t.id)).toEqual([wait.id]);
+    expect(tasks.get(outsider.id)?.shape?.needs_merge).toEqual([wait.key]);
+    // The retired wait keeps its title's provenance, though no import finds it again.
+    expect(tasks.graph.importedTitle(first.id)).toBe(true);
+    expect(tasks.select({ marker: importMarker(sid("c")), limit: 5, skip: 0 }).ids).toEqual([
+      wait.id,
+    ]);
   });
 });
 

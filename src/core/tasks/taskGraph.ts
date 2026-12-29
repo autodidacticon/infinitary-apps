@@ -10,7 +10,7 @@ import type { TaskEventActor } from "../storage/taskEventStore";
 import type { ClosedBlocker, TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
-import { IDENTITY_MARKER } from "../trackerImport/model";
+import { IDENTITY_MARKER, RETIRED_MARKER } from "../trackerImport/model";
 import type { ApprovedVersion } from "../workspace/stackedBase";
 import { holdingWaits } from "./holdingWaits";
 import { type FirstmateGo, gateAfterEventWait } from "./queueWait";
@@ -456,7 +456,20 @@ export class TaskGraph {
    */
   /** Whether an import filed this task, so its title is the tracker's words. */
   importedTitle(id: string): boolean {
-    return this.writer.store.markers.of(id).some((m) => m.startsWith(IDENTITY_MARKER));
+    const seen = new Set<string>();
+    let current = this.writer.store.get(id);
+    // A copy Start again made keeps its predecessor's title, so it keeps its provenance.
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      if (
+        this.writer.store.markers
+          .of(current.id)
+          .some((m) => m.startsWith(IDENTITY_MARKER) || m.startsWith(RETIRED_MARKER))
+      )
+        return true;
+      current = this.startedAgainFrom(current);
+    }
+    return false;
   }
 
   titleOrigins(id: string): TaskRecord[] {
@@ -485,8 +498,17 @@ export class TaskGraph {
     const readers = this.writer.store.shapes.readerTasks();
     for (const id of readers) held[id] = READER_HOLD.words;
     // A title an import filed is the tracker's words: held back from a query like a reader's.
-    for (const id of this.writer.store.markers.withPrefix(IDENTITY_MARKER))
-      held[id] = (held[id] ?? 0) | READER_HOLD.title;
+    // Its goal carries the same words, so a query holds that back too.
+    const imported = [IDENTITY_MARKER, RETIRED_MARKER].flatMap((prefix) =>
+      this.writer.store.markers.withPrefix(prefix),
+    );
+    for (const id of imported) held[id] = (held[id] ?? 0) | READER_HOLD.title | READER_HOLD.words;
+    for (let at = 0; at < imported.length; at++)
+      for (const link of this.writer.links.listFrom(imported[at] as string, "replaced-by")) {
+        if (held[link.toId] !== undefined || !this.importedTitle(link.toId)) continue;
+        held[link.toId] = READER_HOLD.title;
+        imported.push(link.toId);
+      }
     const seen = new Set<string>();
     let frontier = readers.flatMap((id) =>
       this.writer.links.listTo(id, "discovered-from").map((link) => link.fromId),

@@ -2,7 +2,7 @@ import { type Fence, fenced } from "@shared/outsideData";
 import { renderIntentBrief } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
-import { IDENTITY_MARKER } from "./model";
+import { IDENTITY_MARKER, RETIRED_MARKER } from "./model";
 import {
   type EntryRole,
   FINGERPRINT_MARKER,
@@ -128,7 +128,8 @@ function matchesPlan(tasks: TaskService, record: TaskRecord, filed: FiledImport)
   return (
     markers.includes(`${FINGERPRINT_MARKER}${filed.fingerprint}`) &&
     markers.includes(`${ROLE_MARKER}${filed.role}`) &&
-    closed === (filed.closed ?? false)
+    closed === (filed.closed ?? false) &&
+    (record.status === "active") === (filed.active ?? false)
   );
 }
 
@@ -235,13 +236,20 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
  * was (its writer and close hold), so a wait someone else added is not lost.
  */
 function retire(tasks: TaskService, old: TaskRecord, now: TaskRecord): void {
-  for (const link of tasks.graph.linksFrom(old.id).filter((l) => l.type === "blocks")) {
-    tasks.graph.unlink(old.id, link.toId, "blocks", "host");
-    tasks.graph.link(now.id, link.toId, "blocks", link.actor, link.holdsMerge);
-  }
+  // The graph owner moves each wait with its writer, close hold and declared merge requirement.
+  for (const link of tasks.graph.linksFrom(old.id).filter((l) => l.type === "blocks"))
+    if (!tasks.graph.carryWait(old.id, link.toId, now.id, link.actor, Date.now()))
+      throw new StaleImportPlan(now.id);
+  // The identity ends but the title's provenance stays: a retired title is still the tracker's words.
   tasks.replaceMarkers(
     old.id,
-    tasks.markersOf(old.id).filter((m) => !IDENTITY.some((p) => m.startsWith(p))),
+    [
+      ...tasks.markersOf(old.id).filter((m) => !IDENTITY.some((p) => m.startsWith(p))),
+      ...tasks
+        .markersOf(old.id)
+        .filter((m) => m.startsWith(IDENTITY_MARKER))
+        .map((m) => `${RETIRED_MARKER}${m.slice(IDENTITY_MARKER.length)}`),
+    ],
     "host",
   );
   if (old.status === "open")
