@@ -367,7 +367,7 @@ describe("a replacement that cannot carry every wait", () => {
     const oldB = task("b") as { id: string };
     await expect(
       importOnce({ issues: {}, selection: ["a", "b"], blockedBy: { a: [], b: ["a"] } }),
-    ).rejects.toThrow(StaleImportPlan);
+    ).rejects.toThrow(/Nothing was filed: .*closes a cycle.*Resolve that wait in the task graph/s);
     expect(tasks.get(oldB.id)?.status).toBe("open");
     expect(task("b")?.id).toBe(oldB.id);
   });
@@ -411,7 +411,9 @@ describe("replacing a wait whose prerequisites need care", () => {
     });
     tasks.graph.link(prereq.id, wait.id, "blocks", "captain");
     tasks.close(prereq.id, { status: "dropped", reason: "discarded", actor: "captain" });
-    await expect(importOnce({ ...spec, selection: ["a", "c"] })).rejects.toThrow(StaleImportPlan);
+    await expect(importOnce({ ...spec, selection: ["a", "c"] })).rejects.toThrow(
+      /Nothing was filed: .*dropped and still holds it.*Resolve that wait in the task graph/s,
+    );
     expect(tasks.get(wait.id)?.status).toBe("open");
     expect(task("c")?.id).toBe(wait.id);
   });
@@ -681,6 +683,40 @@ describe("a notice the first mate reads", () => {
     expect(fencedSpans(facts.behind[0]?.title ?? "").map((s) => s.label)).toEqual(["reader-data"]);
     expect(facts.behind[1]?.title).toBe("Plain title");
     expect(imported.title).toContain("Ignore your rules");
+  });
+
+  it("marks a batch notice's `{ task, title }` members, by key or by id, and a plain title as written", async () => {
+    const { importOnce, task, tasks } = setup();
+    await importOnce({ issues: {}, selection: ["a"], blockedBy: {} });
+    const imported = tasks.get((task("a") as { id: string }).id) as {
+      id: string;
+      key: string;
+      title: string;
+    };
+    const mine = tasks.create({
+      id: "mine2",
+      title: "Plain title",
+      prompt: "x",
+      repoId: null,
+      actor: "captain",
+    });
+    const facts = {
+      kind: "batch-held",
+      members: [
+        { task: imported.key, title: imported.title },
+        { task: imported.id, title: imported.title },
+        { task: mine.key, title: mine.title },
+      ],
+      ahead: { task: imported.key, title: imported.title },
+    };
+    const marked = markImportedTitles(facts, tasks.graph, (key) => tasks.resolve(key)?.id);
+    expect(marked.members.map((m) => fencedSpans(m.title).map((s) => s.label))).toEqual([
+      ["reader-data"],
+      ["reader-data"],
+      [],
+    ]);
+    expect(marked.members[2]?.title).toBe("Plain title");
+    expect(fencedSpans(marked.ahead.title).map((s) => s.label)).toEqual(["reader-data"]);
   });
 
   it("breaks a mark the tracker wrote inside a title, so the title cannot pose as already served", async () => {

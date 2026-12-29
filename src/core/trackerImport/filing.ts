@@ -38,9 +38,21 @@ export type FilingContext = {
  * import filed or changed them since. The plan is read again, never forced.
  */
 export class StaleImportPlan extends Error {
-  constructor(readonly sourceId: string) {
-    // i18n-exempt: refusal served to the agent that shows the preview
-    super(`The tasks for ${sourceId} changed since this plan was made; preview the import again.`);
+  /**
+   * `unmovable` names a wait the write cannot carry over or add and why: previewing again gives the
+   * same plan, so the refusal says what to resolve in the task graph instead.
+   */
+  constructor(
+    readonly sourceId: string,
+    readonly unmovable?: string,
+  ) {
+    super(
+      unmovable
+        ? // i18n-exempt: refusal served to the agent that shows the preview
+          `Nothing was filed: ${unmovable} Resolve that wait in the task graph, then preview the import again.`
+        : // i18n-exempt: refusal served to the agent that shows the preview
+          `The tasks for ${sourceId} changed since this plan was made; preview the import again.`,
+    );
     this.name = "StaleImportPlan";
   }
 }
@@ -214,7 +226,12 @@ export function fileImport(tasks: TaskService, plan: ImportPlan, ctx: FilingCont
                   tasks.graph.link(blocker.id, record.id, "blocks", "host");
                 } catch (caught) {
                   // The moved waits and the planned ones close a cycle: the approval did not cover that.
-                  if (caught instanceof TaskGraphRefusal) throw new StaleImportPlan(entry.sourceId);
+                  if (caught instanceof TaskGraphRefusal)
+                    throw new StaleImportPlan(
+                      entry.sourceId,
+                      // i18n-exempt: refusal served to the agent that shows the preview
+                      `the tracker's wait of ${record.key} on ${blocker.key} closes a cycle with the waits kept from ${old.key}, which ${record.key} replaces.`,
+                    );
                   throw caught;
                 }
           }
@@ -283,12 +300,25 @@ function retire(tasks: TaskService, old: TaskRecord, now: TaskRecord): void {
     const r = tasks.get(id);
     return !!r && r.status !== "done" && r.status !== "dropped" && !TaskService.isDeliveryChild(r);
   };
-  const stranded =
-    tasks.graph.waitingOn(old.id).some((t) => t.id !== now.id && !TaskService.isDeliveryChild(t)) ||
-    tasks.graph
-      .linksFrom(old.id)
-      .some((l) => l.type === "blocks" && l.toId !== now.id && live(l.toId));
-  if (stranded) throw new StaleImportPlan(old.key);
+  const prerequisites = tasks.graph
+    .waitingOn(old.id)
+    .filter((t) => t.id !== now.id && !TaskService.isDeliveryChild(t));
+  const dependents = tasks.graph
+    .linksFrom(old.id)
+    .filter((l) => l.type === "blocks" && l.toId !== now.id && live(l.toId));
+  if (prerequisites.length > 0 || dependents.length > 0) {
+    const first = prerequisites[0];
+    const named = first
+      ? // i18n-exempt: refusal served to the agent that shows the preview
+        `${old.key} still waits on ${first.key}${first.status === "dropped" ? ", which was dropped and still holds it," : ""}`
+      : // i18n-exempt: refusal served to the agent that shows the preview
+        `${tasks.get(dependents[0]!.toId)?.key ?? "a task"} still waits on ${old.key}`;
+    throw new StaleImportPlan(
+      old.key,
+      // i18n-exempt: refusal served to the agent that shows the preview
+      `${named} and that wait cannot move to ${now.key}, which replaces ${old.key} (it would close a cycle or its prerequisite is dropped).`,
+    );
+  }
   // The identity ends but the title's provenance stays: a retired title is still the tracker's words.
   tasks.replaceMarkers(
     old.id,

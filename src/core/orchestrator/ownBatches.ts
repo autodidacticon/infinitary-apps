@@ -39,6 +39,7 @@ import {
 } from "./mergeAuthorization";
 import { approvalOwner, askedHead, NEW_MERGE_OFFER, offerHead } from "./mergeIssuerWords";
 import type { PullComments } from "./pullComments";
+import { markImportedTitles } from "./readerData";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
 
@@ -108,6 +109,16 @@ export function createOwnBatches(owners: {
   };
 }): Batches {
   const { tasks, forgeFor } = owners;
+  // Facts name each change by `{ task, title }`; an imported task's title is the tracker's words
+  // (readerData). The first mate's copy is marked by `notifyOp`, so only the crew lane is marked here.
+  const markTitles = <T>(facts: T): T =>
+    markImportedTitles(facts, tasks.graph, (key) => tasks.resolve(key)?.id);
+  const inbox: typeof owners.inbox = {
+    enqueue: (recipient, wake, ...rest) =>
+      owners.inbox.enqueue(recipient, markTitles(wake), ...rest),
+    enqueueWake: (recipient, wake, ...rest) =>
+      owners.inbox.enqueueWake(recipient, markTitles(wake), ...rest),
+  };
   const reviewOf = (record: TaskRecord, entry: MergeAuthorization) =>
     approvalReview(tasks, record, entry);
   // The standing approval, or one queued behind it, that covers this version of the task's own branch.
@@ -333,7 +344,7 @@ export function createOwnBatches(owners: {
           );
       const repoId = tasks.get(change.taskId)?.repoId;
       const repo = repoId ? owners.repos.get(repoId) : undefined;
-      owners.inbox.enqueue(change.taskId, {
+      inbox.enqueue(change.taskId, {
         facts: {
           kind: "batch-sent-back",
           ...named(repo, sent),
@@ -380,7 +391,7 @@ export function createOwnBatches(owners: {
               url: null,
             })
           : undefined;
-      owners.inbox.enqueue(change.taskId, {
+      inbox.enqueue(change.taskId, {
         facts: {
           kind: "batch-rebuild",
           ...(cancelled ? { cancelled: true as const } : {}),
@@ -423,7 +434,7 @@ export function createOwnBatches(owners: {
             { feed: true },
           );
       }
-      owners.inbox.enqueue(change.taskId, {
+      inbox.enqueue(change.taskId, {
         facts: { kind: "batch-sent-back", head: change.head, reason },
       });
     },
@@ -447,7 +458,7 @@ export function createOwnBatches(owners: {
       };
       // Once per ended approval and lane: a later pass that withdraws it again tells no one.
       const once = `approval-left-line:${facts.ended}`;
-      owners.inbox.enqueueWake(
+      inbox.enqueueWake(
         taskId,
         { facts: { ...facts, lane: "crewmate" }, once: `${once}:crewmate` },
         "agent",
@@ -468,7 +479,7 @@ export function createOwnBatches(owners: {
       const before = tasks.get(ahead);
       // The approval that put it in line, ended now, says whose branch the change is.
       const last = record.delivery?.mergeAuthorization;
-      owners.inbox.enqueue(taskId, {
+      inbox.enqueue(taskId, {
         facts: {
           kind: "batch-clash-merged",
           head,
@@ -496,11 +507,11 @@ export function createOwnBatches(owners: {
         ...(open.url ? { url: open.url } : {}),
         checks: trial.failed ?? [],
       };
-      owners.inbox.enqueue(trial.task, { facts });
+      inbox.enqueue(trial.task, { facts });
       // The batch's repair, where another task, hears it too: it answers the hold.
       const repair = repairOf(repo, open);
       if (repair && repair.id !== trial.task && !TaskService.isClosed(repair))
-        owners.inbox.enqueue(repair.id, {
+        inbox.enqueue(repair.id, {
           facts: { ...facts, fix: tasks.get(trial.task)?.key || trial.task },
         });
     },
@@ -530,11 +541,11 @@ export function createOwnBatches(owners: {
         ...(open.url ? { url: open.url } : {}),
       };
       const target = tasks.get(taskId);
-      if (target && !TaskService.isClosed(target)) owners.inbox.enqueue(taskId, { facts });
+      if (target && !TaskService.isClosed(target)) inbox.enqueue(taskId, { facts });
       // The batch's repair, where another task, hears it too: it answers the hold.
       const repair = repairOf(repo, open);
       if (repair && repair.id !== taskId && !TaskService.isClosed(repair))
-        owners.inbox.enqueue(repair.id, {
+        inbox.enqueue(repair.id, {
           facts: { ...facts, fix: target?.key || taskId },
         });
     },
@@ -561,11 +572,10 @@ export function createOwnBatches(owners: {
         ...(trial ? { trial } : {}),
       };
       const target = tasks.get(taskId);
-      if (!repairOnly && target && !TaskService.isClosed(target))
-        owners.inbox.enqueue(taskId, { facts });
+      if (!repairOnly && target && !TaskService.isClosed(target)) inbox.enqueue(taskId, { facts });
       const repair = repairOf(repo, open);
       if (repair && repair.id !== taskId && !TaskService.isClosed(repair))
-        owners.inbox.enqueue(repair.id, {
+        inbox.enqueue(repair.id, {
           facts: { ...facts, other: target?.key || taskId },
         });
     },
