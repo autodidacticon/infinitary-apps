@@ -115,7 +115,8 @@ export async function traverse(
           reason: "changed-mid-read",
           detail: "the tracker reported it both finished and open",
         };
-        queue.push(issue.id);
+        // An issue held back by the limit stays unread: a conflicting status buys no extra read.
+        if (known.incomplete?.reason !== "cap-reached") queue.push(issue.id);
       }
       if (selected) known.selected = true;
       return false;
@@ -135,6 +136,8 @@ export async function traverse(
   };
 
   const selected = await allPages((cursor) => reader.select(cursor), true);
+  // A selection that cannot be exhausted is no selection: filing the part read would pass for the whole.
+  if (selected.gap) throw new SelectionUnreadable(selected.gap.detail);
   const selection: string[] = [];
   for (const issue of selected.issues) {
     const isNew = !nodes.has(issue.id);
@@ -145,6 +148,11 @@ export async function traverse(
     const id = queue[at] as string;
     const node = nodes.get(id) as GraphNode;
     if (node.issue.done || readAlready.has(id)) continue;
+    if (readAlready.size >= max) {
+      // i18n-exempt: reason served to the agent that shows the preview
+      node.incomplete ??= { reason: "cap-reached", detail: `the ${max} issue limit was reached` };
+      continue;
+    }
     readAlready.add(id);
     const read = await allPages((cursor) => reader.blockedBy(id, cursor), false);
     if (read.gap) node.incomplete = read.gap;

@@ -57,6 +57,12 @@ export type PlanEntry = {
   waitsOn: string[];
   action: "create" | "update" | "unchanged";
   filed?: FiledImport | undefined;
+  /**
+   * The earlier task this entry replaces under the same identity: its passive
+   * wait closed and the issue is open again, or its role changed between work
+   * and a passive wait, which a task's kind cannot follow.
+   */
+  supersedes?: FiledImport | undefined;
   fingerprint: string;
 };
 
@@ -77,10 +83,13 @@ export type ImportPlan = {
  * marker's 64 characters, so a re-import finds it again.
  */
 export function importMarker(sourceId: string): string {
-  return `ti:${createHash("sha256").update(sourceId).digest("hex").slice(0, 40)}`;
+  return `${IDENTITY_MARKER}${createHash("sha256").update(sourceId).digest("hex").slice(0, 40)}`;
 }
+export const IDENTITY_MARKER = "ti:";
 export const FINGERPRINT_MARKER = "tf:";
 export const ROLE_MARKER = "tr:";
+/** Packs the waits the import itself linked on a task, so a re-import unlinks only those. */
+export const OWNED_MARKER = "tw:";
 
 export function fingerprintOf(parts: readonly string[], waitsOn: readonly string[]): string {
   return createHash("sha256")
@@ -137,6 +146,12 @@ export function planImport(
   ): void => {
     const fingerprint = fingerprintOf([role, title, lead, external], waitsOn);
     const have = filed.get(sourceId);
+    const passive = role !== "work";
+    // A closed work task stays the captain's. Any other closed task, or one whose role crossed
+    // between work and a passive wait, cannot hold or carry this open issue again: a new task does.
+    const replaced =
+      have !== undefined &&
+      (have.closed ? !(have.role === "work" && !passive) : (have.role !== "work") !== passive);
     entries.set(sourceId, {
       sourceId,
       role,
@@ -144,12 +159,14 @@ export function planImport(
       lead,
       external,
       waitsOn,
-      action: !have
-        ? "create"
-        : have.closed || (have.fingerprint === fingerprint && have.role === role)
-          ? "unchanged"
-          : "update",
-      filed: have,
+      action:
+        !have || replaced
+          ? "create"
+          : have.closed || (have.fingerprint === fingerprint && have.role === role)
+            ? "unchanged"
+            : "update",
+      filed: replaced ? undefined : have,
+      ...(replaced ? { supersedes: have } : {}),
       fingerprint,
     });
   };
@@ -158,9 +175,14 @@ export function planImport(
   for (const id of wanted) {
     const n = byId.get(id) as PreviewNode;
     const here = cycleOf.get(id);
-    const waitsOn = (links.get(id) ?? [])
-      .filter((on) => wanted.has(on) && !waived.has(on) && !(here && cycleOf.get(on) === here))
-      .map((on) => (byId.get(on) as PreviewNode).sourceId);
+    // A cycle member keeps the waits that leave the cycle from every member: the others' exits
+    // are still blockers of the whole component, and waiving one member's hold waives only that.
+    const members = here ?? [id];
+    const exits = new Set<string>();
+    for (const m of members)
+      for (const on of links.get(m) ?? [])
+        if (wanted.has(on) && !waived.has(on) && !(here && cycleOf.get(on) === here)) exits.add(on);
+    const waitsOn = [...exits].sort().map((on) => (byId.get(on) as PreviewNode).sourceId);
     const external = [
       `${n.key}: ${n.title}`,
       ...(n.url ? [n.url] : []),
@@ -217,6 +239,15 @@ export function planImport(
     );
   }
 
+  // A task created in place of an older one is a new blocker: whatever waited on the old one relinks.
+  for (const entry of entries.values())
+    if (
+      entry.action === "unchanged" &&
+      !entry.filed?.closed &&
+      entry.waitsOn.some((on) => entries.get(on)?.supersedes)
+    )
+      entry.action = "update";
+
   // Waits first: a task is created after every task it waits on.
   const ordered: PlanEntry[] = [];
   const placed = new Set<string>();
@@ -238,11 +269,22 @@ export function planImport(
   for (const key of [...filed.keys()].sort()) {
     if (entries.has(key)) continue;
     const have = filed.get(key) as FiledImport;
-    const cause = key.startsWith("hold:") ? seen.get(key.slice(5)) : seen.get(key);
+    const isHold = key.startsWith("hold:");
+    const cause = isHold ? seen.get(key.slice(5)) : seen.get(key);
     if (!cause) notReached.push(key);
     else if (have.role === "work") {
       if (cause.standing === "done") finishedUpstream.push(key);
-    } else if (!have.closed) release.push({ sourceId: key, task: have.task });
+    } else if (have.closed) continue;
+    else if (
+      // A passive task is released only by its own cause: the tracker shows it done, the captain
+      // waived it, or (for a hold) the gap or cycle it stood for is gone. Being outside this
+      // plan's reach, because a waiver on another wait skipped the branch, releases nothing.
+      cause.standing === "done" ||
+      waivedSources.has(cause.sourceId) ||
+      (isHold && cause.selected && !cause.incomplete && !cause.inCycle)
+    )
+      release.push({ sourceId: key, task: have.task });
+    else notReached.push(key);
   }
   return { entries: ordered, release, finishedUpstream, notReached };
 }

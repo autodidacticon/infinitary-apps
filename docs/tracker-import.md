@@ -33,7 +33,7 @@ It files through the task owner (`TaskService`), the one writer of tasks, links 
   `cap-reached` or `unreadable`.
   An answer that is not the documented shape (no relations list, a non-final page with no cursor, a non-list body) is `unreadable`, not empty.
   Readable blockers on a partly unreadable page are kept.
-- A selection that cannot be read throws `SelectionUnreadable`; nothing is previewed.
+- A selection that cannot be read to its end, whether a page failed, repeated a cursor or hit the page cap, throws `SelectionUnreadable`; nothing is previewed.
   A private GitHub project's refusal says that Projects data needs the opt-in read; the app's GitHub sign-in does not request `read:project`.
 - Linear: `blocks` relations are waits; `related`, `similar` and `duplicate` are not; any other type marks the branch incomplete.
 - Jira: a link is read by its link type id, from the site's configured types.
@@ -44,7 +44,8 @@ It files through the task owner (`TaskService`), the one writer of tasks, links 
   2027;
   saved filters use the JQL search with page tokens.
   The software route path follows Atlassian's published replacement and has not been checked against a live site.
-- GitHub Projects: project items come from the Projects REST endpoints; with a `view` number only that saved view's items are read.
+- GitHub Projects: an item's `content_type` decides it: `Issue` items must carry readable content, `DraftIssue` and `PullRequest` items are skipped, and any other kind refuses the selection.
+  Project items come from the Projects REST endpoints; with a `view` number only that saved view's items are read.
   Blockers come from the Issues dependencies endpoint.
 
 ## Preview
@@ -69,26 +70,31 @@ so it reads as evidence and never as an instruction.
 - each selected open issue is work, waiting on its open blockers;
 - each open blocker outside the selection that work waits on is an outside wait;
 - work that is itself incomplete or in a cycle also waits on a hold;
-- a cycle's members wait on their blockers outside the cycle, never on each other, so no circular wait is filed and no known wait is dropped;
+- a cycle's members drop their waits on one another,
+  so no circular wait is filed,
+  and each keeps the waits that leave the cycle from every member,
+  so waiving one member's hold never drops a known blocker;
 - `approval.waive` names source ids the captain chose to proceed past: nothing waits on a waived issue, a waived member of work needs no hold, and no entry is filed for a waived outside blocker.
   A waiver never waives another issue's wait.
 
 `fileImport` writes the plan in one write through `TaskService`.
-Work is created `when-ready`.
-Outside waits and holds are passive: created on request with a captain gate, so the scheduler never starts them and no answer can release what waits on them.
-They are released only by a re-import that sees the tracker show the issue done,
-or whose approval waives it,
-which closes the wait or unlinks it;
-each wait is a `blocks` link,
-with no limit on how many one issue has.
-Each task keeps three markers: its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, and its role.
-A re-import finds each task by its identity marker,
-so it creates nothing twice,
-updates a changed title,
-goal or wait set in place,
-leaves a closed task alone,
-lists a filed work task whose issue finished or that the selection no longer reaches,
-and never closes either.
+Work is created `when-ready` with a structured brief, so a later goal edit reaches the prompt a worker starts from.
+Outside waits and holds are passive:
+created as operations on request with a captain gate,
+so no crewmate can be started on one,
+the scheduler never starts it and no answer can release what waits on it.
+A passive task is released only by its own cause: the tracker shows that issue done, the captain waived that issue, or the gap or cycle a hold stood for is gone.
+A wait that a waiver on another wait left out of the plan stays open, and so does what other work still waits on.
+Each wait is a `blocks` link, with no limit on how many one issue has.
+Each task keeps markers for its identity (the source id hashed to fit a marker), a fingerprint of what it was filed with, its role, and the waits the import linked.
+A re-import finds each task by its identity marker, so it creates nothing twice, and updates a changed title, goal or wait set in place.
+It unlinks only waits it recorded linking and keeps markers and waits someone else added.
+A closed wait whose issue is open again,
+and a task whose role crossed between work and a passive wait,
+are replaced by a new task under the same identity;
+the old one keeps its history and is dropped.
+A closed work task is left alone, and a filed work task whose issue finished or that the selection no longer reaches is listed for the captain and never closed.
+The write refuses, whole, a plan whose tasks changed since it was made (`StaleImportPlan`): an approval is for the tasks the preview saw.
 
 Titles and goals carry the tracker's own words.
 A goal puts them inside the outside-data fence; a title is the issue key and its title.

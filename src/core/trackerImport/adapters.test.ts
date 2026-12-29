@@ -271,7 +271,11 @@ describe("the GitHub Projects reader", () => {
       if (path.startsWith("/orgs/acme/projectsV2/7/items"))
         return {
           status: 200,
-          body: [{ content: ghIssue(1) }, { content: { id: 1, title: "draft" } }],
+          body: [
+            { content_type: "Issue", content: ghIssue(1) },
+            { content_type: "DraftIssue", content: { id: 1, title: "draft" } },
+            { content_type: "PullRequest", content: ghIssue(8) },
+          ],
         };
       if (path.includes("/issues/1/dependencies/blocked_by") && !path.includes("page=2"))
         return {
@@ -298,8 +302,8 @@ describe("the GitHub Projects reader", () => {
       return {
         status: 200,
         body: path.includes("/views/3/items")
-          ? [{ content: ghIssue(5) }]
-          : [{ content: ghIssue(6) }],
+          ? [{ content_type: "Issue", content: ghIssue(5) }]
+          : [{ content_type: "Issue", content: ghIssue(6) }],
       };
     };
     const graph = await traverse(githubProjectsReader(get, { ...project, view: 3 }));
@@ -312,10 +316,17 @@ describe("the GitHub Projects reader", () => {
     for (const body of answers) {
       const get: GetCall = async (path) =>
         path.includes("/projectsV2/")
-          ? { status: 200, body: [{ content: ghIssue(1) }] }
+          ? { status: 200, body: [{ content_type: "Issue", content: ghIssue(1) }] }
           : { status: 200, body };
       const preview = buildPreview(await traverse(githubProjectsReader(get, project)));
       expect(preview.nodes.find((n) => n.id === "9001")?.standing).toBe("held");
+    }
+  });
+
+  it("refuses an Issue item with no content and an unknown item kind, never skipping them as drafts", async () => {
+    for (const item of [{ content_type: "Issue", content: null }, { content: ghIssue(1) }]) {
+      const reader = githubProjectsReader(async () => ({ status: 200, body: [item] }), project);
+      await expect(traverse(reader)).rejects.toMatchObject({ name: "SelectionUnreadable" });
     }
   });
 

@@ -106,7 +106,8 @@ describe("a cycle", () => {
     const preview = buildPreview(await traverse(reader(spec)));
     const waits = waitsOf(planImport(preview, none, { waive: [sid("a")] }));
     expect(waits[sid("a")]).toEqual([sid("out")]);
-    expect(waits[sid("b")]).toEqual([]);
+    // The exit through a still holds every member of the component.
+    expect(waits[sid("b")]).toEqual([sid("out")]);
     expect(waits[sid("z")]).toEqual([]);
   });
 
@@ -355,8 +356,51 @@ describe("re-importing the same selection", () => {
   it("never recreates or edits a task that is closed", async () => {
     const first = planImport(buildPreview(await traverse(reader(spec))), none);
     const filed = filedFrom(first);
-    for (const [key, have] of filed) filed.set(key, { ...have, fingerprint: "old", closed: true });
+    for (const [key, have] of filed)
+      if (have.role === "work") filed.set(key, { ...have, fingerprint: "old", closed: true });
     const again = planImport(buildPreview(await traverse(reader(spec))), filed);
-    expect(again.entries.every((e) => e.action === "unchanged")).toBe(true);
+    expect(again.entries.filter((e) => e.role === "work").map((e) => e.action)).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+  });
+
+  it("files a new wait when a closed one's issue is open again, and relinks what waited on it", async () => {
+    const first = planImport(buildPreview(await traverse(reader(spec))), none);
+    const filed = filedFrom(first);
+    const old = filed.get(sid("x")) as FiledImport;
+    filed.set(sid("x"), { ...old, closed: true });
+    const again = planImport(buildPreview(await traverse(reader(spec))), filed);
+    const x = again.entries.find((e) => e.sourceId === sid("x"));
+    expect(x).toMatchObject({ action: "create", supersedes: { task: old.task } });
+    expect(again.entries.filter((e) => e.role === "work").map((e) => e.action)).toEqual([
+      "update",
+      "update",
+    ]);
+  });
+
+  it("replaces a task whose role crossed between work and a passive wait", async () => {
+    const first = planImport(buildPreview(await traverse(reader(spec))), none);
+    const filed = filedFrom(first);
+    const old = filed.get(sid("x")) as FiledImport;
+    filed.set(sid("x"), { ...old, role: "work" });
+    const again = planImport(buildPreview(await traverse(reader(spec))), filed);
+    expect(again.entries.find((e) => e.sourceId === sid("x"))?.action).toBe("create");
+  });
+
+  it("releases a wait only for its own cause: a waiver on another wait leaves it open", async () => {
+    const chain: Spec = {
+      issues: {},
+      selection: ["a", "c"],
+      blockedBy: { a: ["x"], x: ["y"], y: [], c: ["y"] },
+    };
+    const first = planImport(buildPreview(await traverse(reader(chain))), none);
+    const filed = filedFrom(first);
+    const again = planImport(buildPreview(await traverse(reader(chain))), filed, {
+      waive: [sid("x")],
+    });
+    expect(again.release.map((r) => r.sourceId)).toEqual([sid("x")]);
+    expect(again.notReached).not.toContain(sid("y"));
+    expect(again.entries.some((e) => e.sourceId === sid("y"))).toBe(true);
   });
 });

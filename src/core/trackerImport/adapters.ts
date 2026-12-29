@@ -183,7 +183,17 @@ export function linearReader(
     },
     async blockedBy(id, cursor): Promise<IssuePage> {
       const query = `query($id: String!, $after: String) { issue(id: $id) { updatedAt inverseRelations(first: 100, after: $after) { nodes { type issue { ${LINEAR_ISSUE} } } pageInfo { hasNextPage endCursor } } } }`;
-      const data = graphqlData(await read(query, { id, after: cursor ?? null }), false);
+      const answer = await read(query, { id, after: cursor ?? null });
+      let refused: Unread | undefined;
+      let data: Record<string, unknown>;
+      try {
+        data = graphqlData(answer, false);
+      } catch (error) {
+        // Errors beside readable data: keep the blockers read, and mark the branch unread.
+        if (!(error instanceof BranchUnreadable) || !obj(answer.data).issue) throw error;
+        refused = { reason: error.reason, detail: error.message };
+        data = obj(answer.data);
+      }
       const issue = obj(data.issue);
       if (!data.issue)
         // i18n-exempt: reason served to the agent that shows the preview
@@ -204,11 +214,20 @@ export function linearReader(
         };
         return undefined;
       });
+      let next: string | undefined;
+      try {
+        next = linearNext(relations.pageInfo);
+      } catch (error) {
+        // A page that cannot say what follows still gave its blockers: keep them, mark the rest unread.
+        if (!(error instanceof BranchUnreadable)) throw error;
+        refused ??= { reason: error.reason, detail: error.message };
+      }
+      const gap = refused ?? blockers.unread ?? unread;
       return {
         issues: blockers.issues,
-        next: linearNext(relations.pageInfo),
+        ...(next !== undefined ? { next } : {}),
         revision: text(issue.updatedAt),
-        ...((blockers.unread ?? unread) ? { unread: (blockers.unread ?? unread) as Unread } : {}),
+        ...(gap ? { unread: gap } : {}),
       };
     },
   };
@@ -327,6 +346,9 @@ export function jiraReader(
         }
         // The link lists the other issue on the side whose description names this issue's role.
         const blocker = how === "inward" ? link.inwardIssue : link.outwardIssue;
+        if (!blocker && !link.inwardIssue && !link.outwardIssue)
+          // i18n-exempt: reason served to the agent that shows the preview
+          return { reason: "unreadable", detail: "a Jira link named no issue on either side" };
         return blocker ? jiraIssue(blocker, site) : undefined;
       });
       return {
@@ -407,10 +429,18 @@ export function githubProjectsReader(
         throw new SelectionUnreadable("GitHub's project items were not a list");
       const issues: SourceIssue[] = [];
       for (const item of items) {
-        const content = obj(obj(item).content);
-        // A draft item or one that is not an issue carries no issue to file.
-        if (!githubPlace(content)) continue;
-        const got = issue(content);
+        const entry = obj(item);
+        const kind = text(entry.content_type ?? entry.type);
+        // Drafts and pull requests carry no issue to file; any other kind is not guessed at.
+        if (kind === "DraftIssue" || kind === "PullRequest") continue;
+        // i18n-exempt: reason served to the agent that shows the preview
+        if (kind !== "Issue")
+          throw new SelectionUnreadable(`GitHub project item of type ${kind || "unknown"}`);
+        // An Issue item with no readable content is unread, never a draft.
+        if (!entry.content)
+          // i18n-exempt: reason served to the agent that shows the preview
+          throw new SelectionUnreadable("a GitHub project issue item had no readable content");
+        const got = issue(obj(entry.content));
         if ("reason" in got) throw new SelectionUnreadable(got.detail);
         issues.push(got);
       }
