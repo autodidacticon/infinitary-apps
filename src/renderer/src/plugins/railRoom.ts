@@ -14,8 +14,36 @@ export type RailRoomPanel = {
   newest?: boolean;
 };
 
-/** The panels a rail folds to their headers, and the ones it hides into its More row. */
-export type RailRoom = { folded: ReadonlySet<string>; hidden: ReadonlySet<string> };
+/**
+ * The panels a rail folds to their headers, the ones it hides into its More
+ * row, and whether it scrolls instead (`data-rail-scrolls`, design/styles.css).
+ */
+export type RailRoom = {
+  folded: ReadonlySet<string>;
+  hidden: ReadonlySet<string>;
+  scrolls?: boolean;
+};
+
+function needed(panels: readonly RailRoomPanel[], gap: number): number {
+  return (
+    panels.reduce((sum, panel) => sum + panel.header + (panel.collapsed ? 0 : panel.body), 0) +
+    Math.max(0, panels.length - 1) * gap
+  );
+}
+
+/**
+ * A rail the input does not reach (app/promptFoot.ts, `BESIDE_INPUT`): it
+ * folds and hides nothing, and scrolls when its panels need more than
+ * `height`. Only a rail the input reaches folds, since the input may stand on
+ * its foot headers, which a rail scrolled to its middle would move under it.
+ */
+export function scrollingRoom(
+  panels: readonly RailRoomPanel[],
+  height: number,
+  gap: number,
+): RailRoom {
+  return { folded: new Set(), hidden: new Set(), scrolls: needed(panels, gap) > height };
+}
 
 /**
  * The panels folded only for the input, by the lift or the header-only
@@ -67,9 +95,7 @@ export function railRoom(
       Number(a.pinned) - Number(b.pinned) ||
       (distances.get(b.id) ?? 0) - (distances.get(a.id) ?? 0),
   );
-  let required =
-    panels.reduce((sum, panel) => sum + panel.header + (panel.collapsed ? 0 : panel.body), 0) +
-    Math.max(0, panels.length - 1) * gap;
+  let required = needed(panels, gap);
   for (const panel of candidates) {
     if (required <= height) break;
     if (!panel.collapsed) {

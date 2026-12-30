@@ -46,7 +46,8 @@ You can move any panel to another place on either rail.
   Tell your first mate where you want a panel, such as "move Tasks to the left rail".
 
 A panel you hide stays in the list in **Settings**, so you can show it again.
-When a rail runs out of room, the panels nearest its middle fold first.
+When a rail's open panels need more room than it has, the rail scrolls, and each open panel keeps at least four rows.
+Where the message box reaches into a rail, in a narrow window, the panels nearest the rail's middle fold first instead.
 If even their headers do not fit, a row such as **2 more** lists the rest.
 Pick one there to bring it back to the rail.
 

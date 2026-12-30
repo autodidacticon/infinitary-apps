@@ -46,7 +46,8 @@ Bạn có thể chuyển bất kỳ bảng nào sang một chỗ khác trên m�
   Nói với thuyền phó nơi bạn muốn đặt một bảng, chẳng hạn “chuyển Tác vụ sang thanh bên trái”.
 
 Một bảng bạn ẩn vẫn ở trong danh sách trong **Cài đặt**, để bạn có thể hiện lại.
-Khi một thanh bên hết chỗ, các bảng gần giữa thanh nhất sẽ được gấp lại trước.
+Khi các bảng đang mở trên một thanh bên cần nhiều chỗ hơn thanh có, thanh bên sẽ cuộn, và mỗi bảng đang mở giữ ít nhất bốn hàng.
+Ở nơi ô tin nhắn chạm tới thanh bên, trong một cửa sổ hẹp, các bảng gần giữa thanh nhất sẽ được gấp lại trước.
 Nếu ngay cả phần đầu của chúng cũng không vừa, một hàng như **Thêm 2** liệt kê các bảng còn lại.
 Chọn một bảng ở đó để đưa nó trở lại thanh bên.
 

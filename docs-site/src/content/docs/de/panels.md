@@ -46,7 +46,8 @@ Du kannst jedes Panel an eine andere Stelle auf einer der beiden Leisten verschi
   Sag deinem ersten Offizier, wohin ein Panel soll, zum Beispiel „Verschieb Aufgaben auf die linke Leiste“.
 
 Ein Panel, das du ausblendest, bleibt in der Liste unter **Einstellungen**, sodass du es wieder einblenden kannst.
-Wenn einer Leiste der Platz ausgeht, klappen zuerst die Panels in ihrer Mitte zusammen.
+Brauchen die geöffneten Panels einer Leiste mehr Platz, als sie hat, lässt sich die Leiste scrollen, und jedes geöffnete Panel behält mindestens vier Zeilen.
+Wo das Nachrichtenfeld in einem schmalen Fenster in eine Leiste hineinreicht, klappen stattdessen zuerst die Panels in ihrer Mitte zusammen.
 Passen auch deren Kopfzeilen nicht mehr, listet eine Zeile wie **2 weitere** den Rest auf.
 Wähl dort eines aus, um es zurück auf die Leiste zu holen.
 

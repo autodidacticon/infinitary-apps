@@ -152,6 +152,13 @@ function railsWithoutRoom(
   return without;
 }
 
+/**
+ * Set on a rail whose columns the input shares, whether or not it has an
+ * expanded panel. Only such a rail folds its panels for room; any other
+ * scrolls (plugins/Rail.tsx).
+ */
+export const BESIDE_INPUT = "data-rail-beside-input";
+
 /** Set on a rail that ends above the input (design/styles.css). */
 const LIFTED = "data-rail-lifted";
 
@@ -212,12 +219,11 @@ export function usePromptFoot(
       const height = notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       root.style.setProperty("--prompt-notices", `${height}px`);
       const input = dock.getBoundingClientRect();
+      const beside = new Set(
+        rails.filter((rail) => sharesColumns(input, rail.getBoundingClientRect())),
+      );
       const wanted = new Set(
-        rails.filter(
-          (rail) =>
-            sharesColumns(input, rail.getBoundingClientRect()) &&
-            rail.querySelector(EXPANDED_PANEL) !== null,
-        ),
+        [...beside].filter((rail) => rail.querySelector(EXPANDED_PANEL) !== null),
       );
       const without = railsWithoutRoom(
         input,
@@ -226,6 +232,7 @@ export function usePromptFoot(
         root.hasAttribute("data-card-stack-open"),
       );
       for (const rail of rails) {
+        rail.toggleAttribute(BESIDE_INPUT, beside.has(rail));
         rail.toggleAttribute(LIFTED, wanted.has(rail) && !without.has(rail));
         rail.toggleAttribute(HEADERS_ONLY, without.has(rail));
       }
@@ -292,6 +299,7 @@ export function usePromptFoot(
       root.style.removeProperty("--prompt-panels");
       root.removeAttribute(ON_PANELS);
       for (const rail of rails) {
+        rail.removeAttribute(BESIDE_INPUT);
         rail.removeAttribute(LIFTED);
         rail.removeAttribute(HEADERS_ONLY);
       }

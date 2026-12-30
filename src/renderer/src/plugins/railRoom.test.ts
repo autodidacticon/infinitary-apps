@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { headersOnlyRoom, heldByLift, type RailRoomPanel, railRoom } from "./railRoom";
+import {
+  headersOnlyRoom,
+  heldByLift,
+  type RailRoomPanel,
+  railRoom,
+  scrollingRoom,
+} from "./railRoom";
 
 // INF-609's accepted middle-first ladder: real header and four-row body readings.
 const panels: RailRoomPanel[] = [
@@ -62,6 +68,29 @@ describe("the accepted rail fold ladder", () => {
   it("keeps every panel reachable through More when even one panel cannot fit", () => {
     const result = railRoom(panels, 40, 12, 40);
     expect(result.hidden.size).toBe(panels.length);
+  });
+});
+
+// Outside request #2822: a rail the input does not reach scrolls to the
+// panels it cannot fit, and folds or gathers none of them.
+describe("a rail the input does not reach", () => {
+  it("scrolls instead of folding or gathering when its open panels need more than its height", () => {
+    const short = scrollingRoom(panels, 600, 12);
+    expect(short.scrolls).toBe(true);
+    expect(short.folded.size).toBe(0);
+    expect(short.hidden.size).toBe(0);
+  });
+  it("stops scrolling once every panel fits, its gaps counted", () => {
+    // Five 40px headers, five 140px bodies and four 12px gaps take 948px.
+    expect(scrollingRoom(panels, 948, 12).scrolls).toBe(false);
+    expect(scrollingRoom(panels, 947, 12).scrolls).toBe(true);
+  });
+  it("scrolls a rail of headers alone instead of gathering them into More", () => {
+    const collapsed = panels.map((panel) => ({ ...panel, collapsed: true }));
+    // Five 40px headers and four 12px gaps take 248px.
+    const result = scrollingRoom(collapsed, 240, 12);
+    expect(result.scrolls).toBe(true);
+    expect(result.hidden.size).toBe(0);
   });
 });
 

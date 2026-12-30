@@ -1264,20 +1264,46 @@ Settings' tabs run down a column on its left (the design skill's `components/cor
 ## When a rail runs out of room
 
 `Rail.tsx` measures the rail’s available height, excluding padding and the create-panel invitation, and reads the minimum from the design skill’s `--rail-body-min-height` token.
-`railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
+Bodies with less than four rows of content need only their full content height.
+
+A rail the message box does not reach folds nothing (outside request #2822):
+when its panels need more than that height,
+`scrollingRoom` (`railRoom.ts`) marks it `data-rail-scrolls`,
+and the rail scrolls,
+each open panel keeping its four-row minimum (`design/styles.css`).
+The rail clips the bands its padding keeps clear,
+under the window's controls and at its foot,
+so nothing scrolls under them,
+and its `scroll-padding` keeps a panel that focus brings into view out of them.
+F6 into a panel whose page runs in a frame scrolls the panel into view, never the frame inside its body, so the body keeps its place (`focusPanelFrame`).
+The rail takes the pointer itself while it scrolls, so its bar can be dragged and a wheel over the gaps between panels scrolls it.
+A panel scrolled out of view is still drawn: its page keeps running, and the window's answer about its panels calls it drawn.
+Only a rail the message box reaches,
+marked `data-rail-beside-input` (`docs/renderer.md`,
+"Expanded panels beside the input"),
+folds instead,
+since the message box may stand on its foot headers,
+which a rail scrolled to its middle would move under it.
+
+On such a rail, `railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
 The rail's newest explicit expand folds after every other panel,
 older expands included,
 so the panel just expanded opens and another folds in its place;
 `collapsedPanels` keeps its keys in the order they were last pressed,
 which is how a relaunch still knows the newest (`railStore.ts`).
 Top and bottom groups keep their anchored ends; equal distances fold the top panel first.
-Bodies with less than four rows of content need only their full content height.
 A fold never writes collapse or visibility settings, and room returning restores the panel.
 When headers alone cannot fit, the ladder reserves one header for More and hides as many middle panels as needed, leaving their pages mounted.
 More uses the existing keyboard RowMenu, shows the hidden titles and their last summaries, and moves a picked panel to its slot's edge in the saved arrangement (`pickToEdge`), where Settings → Panels shows it first in a top group and last in a bottom group (INF-2344, captain: "Yes, to the end of its slot, saved in the layout where you can see it").
 The layout also keeps that panel as `morePick`, and a reset of the panel forgets it.
 The More row participates in F6 as a panel region, and its menu takes arrows and Escape.
 The narrow-window fold and each panel’s own presence remain independent.
-The ladder's folds are kept in one window store (`railFolds.ts`), written by the rail's measure and cleared when the rail is not drawn; the rail draws from it, and the window's answer about its panels reads it to name a panel `folded` or `gathered` (`docs/personal-panels.md`, "Placed on the rail").
+The ladder's folds,
+and whether the rail scrolls,
+are kept in one window store (`railFolds.ts`),
+written by the rail's measure and cleared when the rail is not drawn;
+the rail draws from it,
+and the window's answer about its panels reads it to name a panel `folded` or `gathered` (`docs/personal-panels.md`,
+"Placed on the rail").
 
 The `morePick` panel keeps a remaining header ahead of earlier pins, so choosing it really returns it to the rail.

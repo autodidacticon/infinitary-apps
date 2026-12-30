@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useHeldFocus } from "../app/projectFocus";
-import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY } from "../app/promptFoot";
+import { BESIDE_INPUT, FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY } from "../app/promptFoot";
 import { useAtRest } from "../app/stage/atRest";
 import { RowMenu } from "../design/core/RowMenu";
 import { focusWithRing } from "../design/focus";
@@ -33,7 +33,7 @@ import { isPanelRemoveKey, PANEL_MOVE_KEYS, PANEL_REMOVE_KEYS, panelStepOf } fro
 import { panelRail, type RailSaid, shortParts, summaryLine, useRailSaid } from "./panelRail";
 import { removablePanel } from "./panelRemoveQuestion";
 import { railFolds, useRailFolds } from "./railFolds";
-import { headersOnlyRoom, heldByLift, type RailRoom, railRoom } from "./railRoom";
+import { headersOnlyRoom, heldByLift, type RailRoom, railRoom, scrollingRoom } from "./railRoom";
 import { railStore, useBodyFocusAsk, usePanelCollapsed, useRailLayout } from "./railStore";
 import { SaidLine } from "./SaidLine";
 import { SaidParts } from "./SaidParts";
@@ -131,8 +131,15 @@ export function Rail({
       // Before the core writes the arrangement, the newest More pick still
       // leads the saved priority list.
       const picked = layout.morePick ?? layout.panelOrder?.[0];
-      const ladder = rail.hasAttribute(HEADERS_ONLY) ? headersOnlyRoom : railRoom;
+      const ladder = rail.hasAttribute(HEADERS_ONLY)
+        ? headersOnlyRoom
+        : rail.hasAttribute(BESIDE_INPUT)
+          ? railRoom
+          : scrollingRoom;
       const now = ladder(readings, height, gap, header, picked);
+      // The counts the input reads (app/promptFoot.ts) matter only once it
+      // reaches this rail, which then folds: they stay the fold ladder's
+      // whatever the rail draws now.
       const full = railRoom(readings, unlifted, gap, header, picked);
       const held = heldByLift(now, full);
       const alone = headersOnlyRoom(readings, unlifted, gap, header, picked);
@@ -156,7 +163,14 @@ export function Rail({
     // A rail held taller than its row keeps its box as the row resizes.
     if (rail.parentElement) observer.observe(rail.parentElement);
     const mutations = new MutationObserver((changes) => {
-      if (changes.some((change) => change.target !== rail || change.attributeName === HEADERS_ONLY))
+      if (
+        changes.some(
+          (change) =>
+            change.target !== rail ||
+            change.attributeName === HEADERS_ONLY ||
+            change.attributeName === BESIDE_INPUT,
+        )
+      )
         schedule();
     });
     mutations.observe(rail, {
@@ -164,7 +178,7 @@ export function Rail({
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["data-side-panel-off-rail", HEADERS_ONLY],
+      attributeFilter: ["data-side-panel-off-rail", HEADERS_ONLY, BESIDE_INPUT],
     });
     measure();
     return () => {
@@ -176,7 +190,7 @@ export function Rail({
   const hidden = panels.filter((panel) => room.hidden.has(panel.id));
   const resting = useAtRest(PANEL_LET_GO_MS);
   return (
-    <div data-rail={side} ref={root} inert={away}>
+    <div data-rail={side} data-rail-scrolls={room.scrolls ? "" : undefined} ref={root} inert={away}>
       {side === "left" && <CreatePanelSlot />}
       {panels.map((panel) => (
         <PanelMount
@@ -238,9 +252,16 @@ const notRunning: PanelSource<boolean> = { subscribe: () => () => {}, get: () =>
  * "Focus and the frames"), but it may move focus inside a frame that holds it.
  */
 function focusPanelFrame(id: string): void {
-  document
-    .querySelector<HTMLIFrameElement>(`[data-side-panel="${CSS.escape(id)}"] iframe`)
-    ?.focus({ preventScroll: true });
+  const frame = document.querySelector<HTMLIFrameElement>(
+    `[data-side-panel="${CSS.escape(id)}"] iframe`,
+  );
+  frame?.focus({ preventScroll: true });
+  // A scrolling rail brings the panel into its room. Focus scrolling to the
+  // frame instead would also move the panel's body to the frame, losing the
+  // place a person scrolled it to.
+  frame
+    ?.closest<HTMLElement>("[data-rail-scrolls] > [data-side-panel]")
+    ?.scrollIntoView({ block: "nearest" });
 }
 
 /** One panel under its header, on a rail or in the phone layout's column (`../phone/PhonePanels.tsx`). */

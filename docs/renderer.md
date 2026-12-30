@@ -780,6 +780,13 @@ The lane is kept whether a turn shows or not, so a message coming or fading neve
 The padding eases with the rail's own transition, a cut under reduced motion, so a resize that brings the mark moves the panel smoothly; the composer's growth, published alone as `--prompt-growth`, is the rail's bottom margin, which no transition eases, so the panel moves with each new line at once.
 The input keeps its place; a panel that no longer fits above it folds to its header.
 Where the input already clears a rail, nothing changes.
+The hook also marks every rail whose columns the input shares,
+expanded panel or not,
+as `data-rail-beside-input`:
+only such a rail folds its panels for room,
+and any other scrolls instead (`docs/ui-plugins.md`,
+"When a rail runs out of room").
+That mark reads columns alone, which neither folding nor scrolling changes, so it cannot undo itself either.
 A card changes nothing either: no card is narrower than the input's 560px, so a card folds the rails wherever the input would share their columns ("Whole-window size"), and its room and place are what they were.
 The mark reads columns, which the rail ending higher leaves alone, and which panels fit down to the window's bottom, which the rail ending higher does not change; a lifted rail's collapsed headers lift nothing, so the mark cannot undo itself.
 
