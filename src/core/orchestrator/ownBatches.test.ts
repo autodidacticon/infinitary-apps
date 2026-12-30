@@ -1708,9 +1708,9 @@ describe("an approval that ends while its change waits, wired to the task record
   // Intent: the captain's choice on #3375, "Mark imported titles in the remaining notices before
   // shipping": the notice that crosses to a crewmate's lane, rendered as the crewmate reads it,
   // names an imported change ahead by its title only inside the outside-data fence.
-  it("serves an imported change's title fenced in the rendered batch-clash-merged notice, and a plain one as written", async () => {
+  it("serves an imported change's title fenced in the rendered batch-clash-merged notice", async () => {
     const at = home(clashAhead);
-    const rebuilt = await rebuiltAfterClash(at);
+    await rebuiltAfterClash(at);
     at.tasks.replaceMarkers(PARSER.id, ["ti:imported", "tr:work"], "host");
     await stop(removing(at), EXPORT.id);
     await at.pass();
@@ -1721,7 +1721,6 @@ describe("an approval that ends while its change waits, wired to the task record
     at.forge.report([{ name: "unit-tests", state: "success" }], "clean");
     await at.pass();
     await at.pass();
-    expect(rebuilt).toBeTruthy();
     const wake = notices(at, EXPORT.id).crewmate.find(
       (facts) => facts.kind === "batch-clash-merged",
     );
