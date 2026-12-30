@@ -2,6 +2,7 @@ import {
   BranchUnreadable,
   type IssuePage,
   type SourceIssue,
+  type TrackerKind,
   type TrackerReader,
 } from "../../src/core/trackerImport";
 
@@ -19,6 +20,7 @@ export type Spec = {
   /** Issues whose revision changes on the second page. */
   changing?: string[];
   instance?: string;
+  tracker?: TrackerKind;
 };
 
 export function issue(spec: Spec, id: string): SourceIssue {
@@ -42,7 +44,7 @@ function paged(
 
 export function reader(spec: Spec, calls: string[] = []): TrackerReader {
   return {
-    tracker: "linear",
+    tracker: spec.tracker ?? "linear",
     instance: spec.instance ?? "ws1",
     async select(cursor) {
       calls.push(`select ${cursor ?? ""}`);
