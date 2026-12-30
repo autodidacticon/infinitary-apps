@@ -11,7 +11,7 @@ import type { Card } from "../../src/shared/cards";
 import { scratchDir } from "../helpers/scratchDirs";
 import { bodyIn, cardBodyElement, panelBody, panelElement } from "./frames";
 import { type LaunchedApp, launchApp } from "./launch";
-import { resizeWindow } from "./layout";
+import { resizeWindow, within } from "./layout";
 import { windowShot } from "./pictures";
 import { activityFrame, expandDock, newestFeedLine } from "./rails";
 import { cardScroller, showCard } from "./stack";
@@ -310,12 +310,11 @@ test("every scrolling place draws the one bar, and each is dragged from inside i
     await cardBarScrollsFromItsEdge(page, "right");
     const songs = panelBody(page, "songs").locator("[data-songs]");
     expect(await dragScrolls(page, songs, "right")).toBe(true);
-    // Activity rests on its newest line, its bar on the rail at the lines' start.
-    await toActivity(page);
-    const feed = activityFrame(page).locator("[data-feed-scroller]");
-    expect(await dragScrolls(page, feed, "left", "bottom")).toBe(true);
 
     // Given less room than its list, Activity's body scrolls too, and still shows one bar (#807).
+    // Below the notes, which keep their full height, the left rail scrolls to
+    // it, and the feed, left at its end, shows its newest line there
+    // (docs/renderer.md, newest last).
     await resizeWindow(app, page, { width: 1440, height: 640 });
     await toActivity(page);
     const activity = railBody(page, "activity");
@@ -323,10 +322,31 @@ test("every scrolling place draws the one bar, and each is dragged from inside i
       .poll(() => activity.evaluate((el) => el.scrollHeight - el.clientHeight))
       .toBeGreaterThan(0);
     await expect
+      .poll(
+        async () => {
+          const [line, body, room] = await Promise.all([
+            newestFeedLine(page).boundingBox(),
+            activity.boundingBox(),
+            rail.boundingBox(),
+          ]);
+          return line && body && room
+            ? [...within(line, body), ...within(line, room)]
+            : ["not laid out"];
+        },
+        { message: "Activity's newest line is out of view" },
+      )
+      .toEqual([]);
+    await expect
       .poll(() => strip(page, activity, "window left", -20))
       .toEqual({ drawn: 0, clear: true });
     expect((await barsDrawn(page)).map(({ place }) => place)).toContain("data-feed-scroller");
     await windowShot(page, test.info().outputPath("evidence", "short-window.png"));
+
+    // Activity rests on its newest line, its bar on the rail at the lines' start.
+    await resizeWindow(app, page, { width: 1440, height: 900 });
+    await toActivity(page);
+    const feed = activityFrame(page).locator("[data-feed-scroller]");
+    expect(await dragScrolls(page, feed, "left", "bottom")).toBe(true);
 
     // A window short enough that the Board has more than it can show at once.
     await resizeWindow(app, page, { width: 1440, height: 720 });

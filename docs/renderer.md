@@ -750,7 +750,10 @@ A foot the headers lift takes the composer's growth down with it (`promptShellMa
 
 ### Docked rails and the input's room
 
-The input is `min(560px, 100vw - occupied rails - 32px)` wide (`PROMPT_WIDTH`, `HomePrompt.tsx`), centred on the window under the first mate.
+The input is `min(560px, 100vw - occupied rails - 32px)` wide (`PROMPT_USUAL_WIDTH`,
+`promptFoot.ts`),
+centred on the window under the first mate,
+and narrower only to leave the left rail room beside it ("Expanded panels beside the input").
 With Activity and Tasks both expanded, the smallest window at 100% leaves it 328px, which is what the design is drawn for: every hint has a form that fits its one line beside Add files (`docs/composer.md`).
 A larger Size makes the page narrower than that window, and between the rails the input would shrink with it: to 241px at 110% in the smallest window, 136px at 125%, and 21px at 150%, where Add files no longer fits.
 With no card up no card folds the rails, so the input would keep only the room between them.
@@ -784,6 +787,24 @@ it is also marked while its panels need more than its whole height, expanded or 
 since scrolled, its foot holds no header that stays put for the input to stand on,
 and it scrolls in the room above the input.
 Its bands are margins, not padding, so its bottom margin carries the padding's sum and the composer's growth together, and it moves at once, with no ease.
+Standing on a tall stack of collapsed headers at the right rail's foot would lift the input until the left rail's room above it was gone.
+Where that room would be shorter than one header and the four-row minimum,
+the input narrows instead (`--prompt-narrowed`,
+`PROMPT_WIDTH`),
+centred as before,
+to end at the edge of each rail it would have stood on,
+and stands at its own floor.
+It never narrows below its narrowest width (`PROMPT_MIN_WIDTH`,
+"Docked rails and the input's room"):
+where that is not enough it keeps its usual width,
+since a narrower box would gain the rail no room.
+The answer reads the input's usual box,
+the rails' boxes and the headers each rail leaves at its foot (`data-rail-foot`),
+none of which the narrowing changes,
+so it cannot undo itself;
+while a card is up the headers step aside and nothing narrows.
+`window-size.spec.ts` ("the main message narrows to leave a left rail beside it room over the other rail's tall foot") holds eight collapsed headers on the right rail beside six open panels on the left in a 1100 × 640 window,
+and scrolls the left rail to its lowest panel with the wheel.
 Its overflow mark reads its panels against the row less its bands, which the rail ending higher does not change, so it cannot undo itself either.
 Where the input already clears a rail, nothing changes.
 A card changes nothing either: no card is narrower than the input's 560px, so a card folds the rails wherever the input would share their columns ("Whole-window size"), and its room and place are what they were.

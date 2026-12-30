@@ -102,6 +102,30 @@ describe("columnTargets on a rail that scrolls", () => {
       [554, { slot: { x: "left", y: "bottom" }, above: "new-york-clock" }],
     ]);
   });
+
+  it("draws the line of a place half a gap past the room at the room's edge", () => {
+    // Scrolled to its top: Tokyo starts at the room's top, so the place above
+    // it lies in the band over the room.
+    const targets = columnTargets(
+      "knowledge",
+      [
+        {
+          slot: { x: "left", y: "top" },
+          items: [{ id: "tokyo-clock", top: 64, bottom: 160 }],
+          empty: { y: 64 },
+        },
+      ],
+      {
+        area: { left: 0, top: 64, right: 300, bottom: 600 },
+        left: 12,
+        width: 276,
+        gap: 12,
+        view: { top: 64, bottom: 600 },
+      },
+    );
+    expect(targets[0]?.y).toBe(58);
+    expect(targets[0]?.line).toEqual({ left: 12, top: 64, width: 276 });
+  });
 });
 
 describe("nearestTarget", () => {

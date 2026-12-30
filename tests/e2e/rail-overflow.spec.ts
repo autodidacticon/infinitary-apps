@@ -73,8 +73,9 @@ async function drawnAs(page: Page): Promise<Record<string, PanelMountState>> {
  * on the right rail, which keeps folding (the left one scrolls instead,
  * outside request #2822, as the last journeys here show).
  * Data: the existing clock skill fixture with five real cities/time zones.
- * Completion: body/header reachability, the More count, saved order after a
- * relaunch and a taller window showing every body. Platform: hermetic hidden
+ * Completion: body/header reachability, the More count of a stack collapsed
+ * by hand, saved order after a relaunch and a taller window showing every
+ * header again, each still collapsed. Platform: hermetic hidden
  * Electron with resizable content, no external account or native focus.
  * Shared resources: none beyond the default serial desktop lane.
  */
@@ -107,6 +108,18 @@ test("a crowded right rail folds, own expand pins, and a More pick survives rela
     await expect(sydney.locator("[data-side-panel-body]")).toBeVisible();
     const pinned = await page.evaluate(() => window.infinitary.settings.getLayout());
     expect(pinned.collapsedPanels["clock-3"]).toBe(false);
+    // Then every clock collapsed by hand, in a window tall enough to show
+    // them all: a stack of headers alone, which a short window gathers into More.
+    await resizeWindow(app, page, { width: 1280, height: 1000 });
+    for (const [index, city] of cities.entries()) {
+      const clock = page.locator(`[data-rail="right"] [data-side-panel="clock-${index}"]`);
+      await pressKey(clock.getByRole("button", { name: `Collapse ${city.title}` }), "Enter");
+      await expect(clock.locator("[data-side-panel-body]")).toBeHidden();
+    }
+    const byHand = await page.evaluate(() => window.infinitary.settings.getLayout());
+    expect(cities.map((_, index) => byHand.collapsedPanels[`clock-${index}`])).toEqual(
+      cities.map(() => true),
+    );
     await resizeWindow(app, page, { width: 1280, height: 320 });
     const more = page.locator('[data-rail="right"] [data-rail-more]');
     await expect(more).toBeVisible();
@@ -127,7 +140,7 @@ test("a crowded right rail folds, own expand pins, and a More pick survives rela
     await page.keyboard.press("Escape");
     await expect(more.getByRole("button")).toBeFocused();
     const beforePick = await page.evaluate(() => window.infinitary.settings.getLayout());
-    expect(beforePick).toEqual(pinned); // Room never writes personal collapse/hide.
+    expect(beforePick).toEqual(byHand); // Room never writes personal collapse/hide.
     await pressKey(more.getByRole("button"), "Enter");
     const menu = page.getByRole("menu");
     await expectClearOf(page, menu);
@@ -160,12 +173,11 @@ test("a crowded right rail folds, own expand pins, and a More pick survives rela
     expect(await picked(restarted)).toEqual(kept);
     await resizeWindow(launched.app, restarted, { width: 1280, height: 1000 });
     await expect(restarted.locator("[data-rail-more]")).toHaveCount(0);
-    for (const index of cities.keys())
-      await expect(
-        restarted.locator(
-          `[data-rail="right"] [data-side-panel="clock-${index}"] [data-side-panel-body]`,
-        ),
-      ).toBeVisible();
+    for (const index of cities.keys()) {
+      const clock = restarted.locator(`[data-rail="right"] [data-side-panel="clock-${index}"]`);
+      await expect(clock.locator("header")).toBeVisible();
+      await expect(clock.locator("[data-side-panel-body]")).toBeHidden();
+    }
   } finally {
     await launched.close();
   }
@@ -326,8 +338,12 @@ test("the first mate hears which panels a short right rail folded or gathered in
  * rows; the lowest clock brought into the rail's room by ⇧F6 from the
  * message box and by the wheel; and the rail no longer scrolling once a
  * window tall enough for every panel fits them, and scrolling again when it
- * is short. Platform: hermetic hidden Electron with resizable content.
- * Shared resources: none beyond the default serial desktop lane.
+ * is short; ⇧F6 back into the reading list, in a room shorter than it,
+ * showing its header; and a held clock landing where the rail shows it
+ * after the wheel scrolls the rail under the still pointer (the drop line
+ * appears, and the saved order follows). Platform: hermetic hidden Electron
+ * with resizable content. Shared resources: none beyond the default serial
+ * desktop lane.
  */
 test("the left rail scrolls to every open panel at its full height instead of folding them", async () => {
   const userDataDir = scratchDir("infinitary-rail-room-scrolls-");
@@ -407,6 +423,65 @@ test("the left rail scrolls to every open panel at its full height instead of fo
       expect(await inView(panel)).toBe(true);
     await resizeWindow(app, page, { width: 1280, height: 500 });
     await expect(rail).toHaveAttribute("data-rail-scrolls", "");
+
+    // In a window whose room is shorter than the reading list, ⇧F6 back from
+    // New York into it shows its header, where focus enters it, not its end.
+    const readingList = rail.locator('[data-side-panel="reading"]');
+    const short = await readingList.evaluate((node) => {
+      const room = node.parentElement?.clientHeight ?? 0;
+      return node.getBoundingClientRect().height - room;
+    });
+    await resizeWindow(app, page, { width: 1280, height: 500 + Math.floor(short) - 40 });
+    await focusOn(promptInput(page));
+    await pressWindowKey(app, "F6", ["shift"]);
+    await expect
+      .poll(() => newYork.evaluate((node) => node.contains(document.activeElement)))
+      .toBe(true);
+    await pressWindowKey(app, "F6", ["shift"]);
+    await expect
+      .poll(() => readingList.evaluate((node) => node.contains(document.activeElement)))
+      .toBe(true);
+    await expect
+      .poll(() =>
+        readingList.evaluate((node) => {
+          const room = node.parentElement?.getBoundingClientRect();
+          const header = node.querySelector("[data-panel-handle]")?.getBoundingClientRect();
+          return Boolean(
+            room && header && header.top >= room.top - 1 && header.bottom <= room.bottom + 1,
+          );
+        }),
+      )
+      .toBe(true);
+
+    // A panel held over the rail lands where the rail shows it once the
+    // wheel scrolls the rail under the still pointer: London, held over
+    // Paris's top, where it already is, lands above Sydney once Sydney's
+    // top comes under the pointer.
+    await resizeWindow(app, page, { width: 1280, height: 500 });
+    await rail.evaluate((node) => node.scrollTo({ top: 0 }));
+    const [london, paris, sydney] = await Promise.all([
+      rail.locator('[data-side-panel="clock-1"] [data-panel-handle]').boundingBox(),
+      rail.locator('[data-side-panel="clock-2"]').boundingBox(),
+      rail.locator('[data-side-panel="clock-3"]').boundingBox(),
+    ]);
+    if (!london || !paris || !sydney) throw new Error("A clock is not on the rail");
+    const to = { x: paris.x + paris.width / 2, y: paris.y + 4 };
+    await page.mouse.move(london.x + 24, london.y + london.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    await expect(page.locator("[data-panel-drag-ghost]")).toBeVisible();
+    const line = page.locator("[data-panel-drop-line]");
+    await expect(line).toBeHidden();
+    await page.mouse.wheel(0, sydney.y - paris.y);
+    await expect(line).toBeVisible();
+    await page.mouse.up();
+    await expect
+      .poll(() =>
+        rail
+          .locator(':scope > [data-side-panel^="clock-"]')
+          .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-side-panel"))),
+      )
+      .toEqual(["clock-0", "clock-2", "clock-1", "clock-3", "clock-4"]);
   } finally {
     await launched.close();
   }
@@ -422,7 +497,8 @@ test("the left rail scrolls to every open panel at its full height instead of fo
  * fixtures and one turn with the first mate. Completion: no clock folded or
  * gathered; the rail lifted and scrolling, its room clear of the message
  * box and the lane, and its marks still for a second; ⇧F6 from the message
- * box bringing the lowest clock into that room; the same after Settings;
+ * box bringing the lowest clock into that room; Settings leaving it scrolled
+ * where it was, and the same after it;
  * and the same lift and clearance with every clock collapsed by hand in a
  * window too short for their headers.
  * Platform: hermetic hidden Electron with resizable content and the mock
@@ -496,9 +572,19 @@ test("beside the message box the left rail scrolls above it instead of folding",
     };
     await expectScrollsAboveInput();
 
+    // Settings, which takes the message box and the rail's lift away, leaves
+    // the rail scrolled to its end as it was.
+    const end = await rail.evaluate((node) => {
+      node.scrollTo({ top: node.scrollHeight });
+      return node.scrollTop;
+    });
+    expect(end).toBeGreaterThan(0);
     await pressWindowKey(app, ",", ["meta"]);
     await expect(page.locator("[data-settings-column]")).toBeVisible();
     await leaveSettings(page);
+    await expect(rail).toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(() => rail.evaluate((node) => node.scrollTop)).toBe(end);
+    await rail.evaluate((node) => node.scrollTo({ top: 0 }));
     await expectScrollsAboveInput();
 
     // Collapsed by hand, with no body to clear the message box for, its

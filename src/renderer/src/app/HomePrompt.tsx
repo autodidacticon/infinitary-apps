@@ -6,7 +6,6 @@ import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useS
 import { mainDestination } from "../attachments/destinations";
 import { useFileIntake } from "../attachments/useFileIntake";
 import { useAnyCallOn, useCallTurns } from "../call/callController";
-import { CARD_SIZES } from "../cards/cardGeometry";
 import { VoiceInput } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { useInstalledKeymap } from "../design/core/installedKeys";
@@ -24,7 +23,7 @@ import { focusTakenElsewhere } from "./focusRecovery";
 import { interruptFromField, useMessageBoxInterrupt } from "./interrupt";
 import { useCommandKeys } from "./keyHints";
 import { LastTurn, useCardUp } from "./LastTurn";
-import { usePromptFoot } from "./promptFoot";
+import { PROMPT_NARROWED, PROMPT_USUAL_WIDTH, usePromptFoot } from "./promptFoot";
 import { lastTurnLane, lastTurnRise, promptFoldsRails, promptShellMax } from "./promptGeometry";
 import { QuietNotice } from "./QuietNotice";
 import { foldRails, useShellLayout } from "./shellLayout";
@@ -37,8 +36,9 @@ import { VoiceNotice } from "./VoiceNotice";
 import { WorkSetupNotice } from "./WorkSetupNotice";
 
 /** Prompt lives on the window overlay, so its cap is the window minus
- *  occupied rails, not the stage's `cqw`. */
-export const PROMPT_WIDTH = `min(${CARD_SIZES.regular}px, calc(100vw - var(--occupied-rail-left, 0px) - var(--occupied-rail-right, 0px) - 2 * var(--space-4)))`;
+ *  occupied rails, not the stage's `cqw`, and narrower still where it would
+ *  otherwise leave the left rail no room (./promptFoot). */
+export const PROMPT_WIDTH = `min(${PROMPT_USUAL_WIDTH}, var(${PROMPT_NARROWED}, 100vw))`;
 
 /**
  * A key hint as a sentence writes it: a letter pressed with no modifier, the

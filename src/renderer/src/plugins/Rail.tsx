@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useHeldFocus } from "../app/projectFocus";
-import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY, OVERFLOWS } from "../app/promptFoot";
+import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY, LIFTED, OVERFLOWS } from "../app/promptFoot";
 import { useAtRest } from "../app/stage/atRest";
 import { RowMenu } from "../design/core/RowMenu";
 import { focusWithRing } from "../design/focus";
@@ -74,6 +74,19 @@ export function Rail({
   const room = useRailFolds(side);
   useEffect(() => () => railFolds.clear(side), [side]);
   const bodyHeights = useRef(new Map<string, number>());
+  // Settings takes the message box away, and with it the lift that sets the
+  // scrolling rail's room (app/promptFoot.ts), so behind Settings that room
+  // grows and the browser pulls a far offset back. The rail keeps the offset
+  // it had and takes it again once its lift is as it was, unless it was
+  // scrolled since.
+  const awayNow = useRef(away);
+  const kept = useRef<{ top: number; lifted: boolean } | null>(null);
+  useLayoutEffect(() => {
+    awayNow.current = away;
+    const rail = root.current;
+    if (rail && away && side === SCROLLING_RAIL)
+      kept.current = { top: rail.scrollTop, lifted: rail.hasAttribute(LIFTED) };
+  }, [away, side]);
   useLayoutEffect(() => {
     const rail = root.current;
     if (!rail) return;
@@ -95,23 +108,54 @@ export function Rail({
       const ownPadding =
         Number.parseFloat(probed.marginTop) + Number.parseFloat(probed.marginBottom);
       probe.remove();
-      const shown = panels.flatMap((panel) => {
+      for (const element of rail.querySelectorAll(
+        "[data-side-panel-body], [data-side-panel-body] > *, [data-side-panel-body] iframe",
+      ))
+        observer.observe(element);
+      // The row's height, not the rail's: a rail is never shorter than its
+      // padding, which under a tall main message passes the row's.
+      const row = rail.parentElement?.clientHeight ?? 0;
+      const onRail = panels.flatMap((panel) => {
         const node = rail.querySelector<HTMLElement>(`[data-side-panel="${CSS.escape(panel.id)}"]`);
-        if (!node || node.hasAttribute("data-side-panel-off-rail")) return [];
+        return node && !node.hasAttribute("data-side-panel-off-rail") ? [{ panel, node }] : [];
+      });
+      if (side === SCROLLING_RAIL) {
+        const back = kept.current;
+        if (back && !awayNow.current && rail.hasAttribute(LIFTED) === back.lifted) {
+          kept.current = null;
+          rail.scrollTop = back.top;
+        }
+        // Its bands are margins (design/styles.css), so its box is the room
+        // it scrolls in, and unlifted that room is the row less the bands.
+        const overflows = rail.scrollHeight - (row - ownPadding) > 1;
+        rail.toggleAttribute(OVERFLOWS, overflows);
+        const atFoot = overflows
+          ? 0
+          : onRail.filter(
+              ({ panel }) =>
+                panel.preferredPlacement.y === "bottom" && railStore.isCollapsed(panel.id),
+            ).length;
+        rail.setAttribute(FOOT_COUNT, String(atFoot));
+        railFolds.note(side, {
+          folded: new Set(),
+          hidden: new Set(),
+          scrolls: rail.scrollHeight - rail.clientHeight > 1,
+        });
+        return;
+      }
+      const shown = onRail.map(({ panel, node }) => {
         const body = node.querySelector<HTMLElement>("[data-side-panel-body]");
         if (body && !body.hidden && !node.hidden)
           bodyHeights.current.set(panel.id, body.scrollHeight);
         const natural = bodyHeights.current.get(panel.id) ?? minimum;
-        return [
-          {
-            id: panel.id,
-            end: panel.preferredPlacement.y,
-            header,
-            body: Math.min(natural, minimum + px("--space-4")),
-            collapsed: railStore.isCollapsed(panel.id),
-            pinned: layout.collapsedPanels[panel.id] === false,
-          },
-        ];
+        return {
+          id: panel.id,
+          end: panel.preferredPlacement.y,
+          header,
+          body: Math.min(natural, minimum + px("--space-4")),
+          collapsed: railStore.isCollapsed(panel.id),
+          pinned: layout.collapsedPanels[panel.id] === false,
+        };
       });
       const newest = railStore.newestExpanded(shown.map((panel) => panel.id));
       const readings = shown.map((panel) => ({ ...panel, newest: panel.id === newest }));
@@ -120,31 +164,7 @@ export function Rail({
       const height = rail.clientHeight - px("padding-top") - px("padding-bottom") - slotRoom;
       // A lifted rail's margin is the composer's growth: unlifted, it has none.
       // Read from tokens, not the current padding, which folding the rails zeroes.
-      // The row's height, not the rail's: a rail is never shorter than its
-      // padding, which under a tall main message passes the row's.
-      const row = rail.parentElement?.clientHeight ?? 0;
       const unlifted = row - ownPadding - slotRoom;
-      for (const element of rail.querySelectorAll(
-        "[data-side-panel-body], [data-side-panel-body] > *, [data-side-panel-body] iframe",
-      ))
-        observer.observe(element);
-      if (side === SCROLLING_RAIL) {
-        // Its bands are margins (design/styles.css), so its box is the room
-        // it scrolls in, and unlifted that room is the row less the bands.
-        const overflows = rail.scrollHeight - (row - ownPadding) > 1;
-        rail.toggleAttribute(OVERFLOWS, overflows);
-        const atFoot = overflows
-          ? 0
-          : readings.filter((panel) => panel.end === "bottom" && panel.collapsed).length;
-        rail.setAttribute(FOOT_COUNT, String(atFoot));
-        rail.setAttribute(HEADER_COUNT, String(readings.length));
-        railFolds.note(side, {
-          folded: new Set(),
-          hidden: new Set(),
-          scrolls: rail.scrollHeight - rail.clientHeight > 1,
-        });
-        return;
-      }
       // Before the core writes the arrangement, the newest More pick still
       // leads the saved priority list.
       const picked = layout.morePick ?? layout.panelOrder?.[0];
@@ -183,11 +203,19 @@ export function Rail({
       attributes: true,
       attributeFilter: ["data-side-panel-off-rail", HEADERS_ONLY],
     });
+    // Behind Settings the rail scrolls only as the browser pulls its offset
+    // back; a scroll after Settings is a person's, or focus bringing a panel
+    // into view, and replaces the offset kept from before.
+    const scrolled = () => {
+      if (!awayNow.current) kept.current = null;
+    };
+    rail.addEventListener("scroll", scrolled, { passive: true });
     measure();
     return () => {
       observer.disconnect();
       mutations.disconnect();
       cancelAnimationFrame(frame);
+      rail.removeEventListener("scroll", scrolled);
     };
   }, [panels, layout, side]);
   const hidden = panels.filter((panel) => room.hidden.has(panel.id));
@@ -259,12 +287,14 @@ function focusPanelFrame(id: string): void {
     `[data-side-panel="${CSS.escape(id)}"] iframe`,
   );
   frame?.focus({ preventScroll: true });
-  // A scrolling rail brings the panel into its room. Focus scrolling to the
+  // A scrolling rail brings the panel into its room, and one taller than
+  // that room from its header, where focus enters it: brought only as near
+  // as it takes, it would show its middle or end. Focus scrolling to the
   // frame instead would also move the panel's body to the frame, losing the
   // place a person scrolled it to.
-  frame
-    ?.closest<HTMLElement>("[data-rail-scrolls] > [data-side-panel]")
-    ?.scrollIntoView({ block: "nearest" });
+  const panel = frame?.closest<HTMLElement>("[data-rail-scrolls] > [data-side-panel]");
+  const room = panel?.parentElement?.clientHeight ?? 0;
+  panel?.scrollIntoView({ block: panel.offsetHeight > room ? "start" : "nearest" });
 }
 
 /** One panel under its header, on a rail or in the phone layout's column (`../phone/PhonePanels.tsx`). */

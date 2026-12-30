@@ -1,5 +1,7 @@
 import { type RefObject, useEffect, useState } from "react";
+import { CARD_SIZES } from "../cards/cardGeometry";
 import { SCROLLING_RAIL } from "../plugins/railRoom";
+import { PROMPT_MIN_WIDTH } from "./promptGeometry";
 
 /**
  * What the main message's foot stands on (docs/renderer.md, "Collapsed
@@ -78,8 +80,9 @@ const EXPANDED_PANEL =
  * How many headers the room ladder (plugins/Rail.tsx), run over the rail's
  * whole height, leaves at its foot (`FOOT_COUNT`) and, folded to headers
  * only, on all of it (`HEADER_COUNT`), More included. The rail that scrolls
- * instead of folding counts its collapsed headers at its foot, none while it
- * overflows, and every header. Neither depends on what this hook decides.
+ * instead of folding counts only its collapsed headers at its foot, none
+ * while it overflows: it is never drawn as headers only. Neither depends on
+ * what this hook decides.
  */
 export const FOOT_COUNT = "data-rail-foot";
 export const HEADER_COUNT = "data-rail-headers";
@@ -93,34 +96,113 @@ export const HEADER_COUNT = "data-rail-headers";
  */
 export const OVERFLOWS = "data-rail-overflows";
 
+/** Reads CSS lengths in px on one probe, outside the rails, whose children these observers watch. */
+function withProbe<T>(read: (px: (value: string) => number) => T): T {
+  const probe = document.createElement("div");
+  document.body.append(probe);
+  try {
+    return read((value) => {
+      probe.style.cssText = `position:absolute;visibility:hidden;height:${value}`;
+      return probe.getBoundingClientRect().height;
+    });
+  } finally {
+    probe.remove();
+  }
+}
+
+/** `count` headers stacked on `rail`, with the rail's gap between them. */
+function headerStack(rail: HTMLElement, count: number, px: (value: string) => number): number {
+  const gap = Number.parseFloat(getComputedStyle(rail).rowGap) || 0;
+  return Math.max(0, count * (px("var(--rail-header-height)") + gap) - gap);
+}
+
+/**
+ * The room `rail` keeps under its top band once it ends above a one-line
+ * input that stands on `stacked` headers. The typed draft is left out:
+ * counting it would let an answer read from this undo itself.
+ */
+function liftedRoom(rail: HTMLElement, stacked: number, px: (value: string) => number): number {
+  const standsOn = stacked === 0 ? 0 : headerStack(rail, stacked, px) + px("var(--space-4)");
+  const taken = px(
+    `calc(var(--space-8) + max(var(--prompt-floor-base), ${standsOn}px) + var(--prompt-height) + 108px + var(--space-4))`,
+  );
+  return (rail.parentElement?.clientHeight ?? 0) - taken;
+}
+
 /**
  * Whether `rail`, ended above a one-line input that stands on `stacked`
  * headers, could still show a header for each of its panels. Lifting one that
  * could not would send panels into More with no room to bring any back.
- * The typed draft is left out: counting it would let the answer undo itself.
  */
 function liftedRoomShowsHeaders(rail: HTMLElement, stacked: number): boolean {
-  const probe = document.createElement("div");
-  const gap = Number.parseFloat(getComputedStyle(rail).rowGap) || 0;
-  // Outside the rail, whose children these observers watch.
-  document.body.append(probe);
-  const px = (value: string) => {
-    probe.style.cssText = `position:absolute;visibility:hidden;height:${value}`;
-    return probe.getBoundingClientRect().height;
-  };
-  const header = px("var(--rail-header-height)");
-  const stack = (count: number) => Math.max(0, count * (header + gap) - gap);
-  const standsOn = stacked === 0 ? 0 : stack(stacked) + px("var(--space-4)");
-  const taken = px(
-    `calc(var(--space-8) + max(var(--prompt-floor-base), ${standsOn}px) + var(--prompt-height) + 108px + var(--space-4))`,
+  return withProbe((px) => {
+    const gap = Number.parseFloat(getComputedStyle(rail).rowGap) || 0;
+    const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
+    const panels = rail.querySelectorAll(
+      ":scope > [data-side-panel]:not([data-side-panel-off-rail])",
+    ).length;
+    const need = headerStack(rail, panels, px) + (slot ? slot.offsetHeight + gap : 0);
+    return liftedRoom(rail, stacked, px) >= need;
+  });
+}
+
+/**
+ * The input's width with no rail asking it to narrow: the regular card's,
+ * less the rails' asks where those leave less (`--occupied-rail-*`).
+ */
+export const PROMPT_USUAL_WIDTH = `min(${CARD_SIZES.regular}px, calc(100vw - var(--occupied-rail-left, 0px) - var(--occupied-rail-right, 0px) - 2 * var(--space-4)))`;
+
+/** Published while the input is drawn narrower than `PROMPT_USUAL_WIDTH`, in px. */
+export const PROMPT_NARROWED = "--prompt-narrowed";
+
+/**
+ * How wide the input is drawn to stand clear of the headers at another rail's
+ * foot, so that the rail that scrolls instead of folding keeps a usable room
+ * above it (outside request #2822): one header and the four-row minimum.
+ * Standing on a tall stack of them, beside that rail, would lift the input
+ * so far that the rail's room above it shrinks to nothing. Centred, the
+ * input narrows on both sides, to end at the edge of each rail it stood on,
+ * and never below its narrowest width; where that is not enough it keeps
+ * its usual width, since a narrower box would gain the rail no room.
+ *
+ * Read only from the input's usual box, the rails' boxes and the headers the
+ * room ladder leaves at each rail's foot, none of which narrowing changes,
+ * so the answer cannot undo itself. While a card is up the headers step
+ * aside and nothing narrows.
+ */
+function narrowedWidth(
+  usual: Pick<Edges, "left" | "right">,
+  rails: readonly HTMLElement[],
+  cardUp: boolean,
+): number | undefined {
+  const scrolling = rails.find((rail) => rail.getAttribute("data-rail") === SCROLLING_RAIL);
+  if (
+    cardUp ||
+    !scrolling ||
+    !sharesColumns(usual, scrolling.getBoundingClientRect()) ||
+    !(scrolling.querySelector(EXPANDED_PANEL) !== null || scrolling.hasAttribute(OVERFLOWS))
+  )
+    return undefined;
+  const under = rails.filter(
+    (rail) =>
+      rail !== scrolling && overHeaders(usual, rail) && Number(rail.getAttribute(FOOT_COUNT)) > 0,
   );
-  probe.remove();
-  const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
-  const panels = rail.querySelectorAll(
-    ":scope > [data-side-panel]:not([data-side-panel-off-rail])",
-  ).length;
-  const need = stack(panels) + (slot ? slot.offsetHeight + gap : 0);
-  return (rail.parentElement?.clientHeight ?? 0) - taken >= need;
+  if (under.length === 0) return undefined;
+  const stacked = Math.max(...under.map((rail) => Number(rail.getAttribute(FOOT_COUNT))));
+  const short = withProbe(
+    (px) =>
+      liftedRoom(scrolling, stacked, px) <
+      px("calc(var(--rail-header-height) + var(--rail-body-min-height))"),
+  );
+  if (!short) return undefined;
+  const centre = (usual.left + usual.right) / 2;
+  const half = Math.min(
+    ...under.map((rail) => {
+      const box = rail.getBoundingClientRect();
+      return box.left >= centre ? box.left - centre : centre - box.right;
+    }),
+  );
+  return 2 * half >= PROMPT_MIN_WIDTH ? 2 * half : undefined;
 }
 
 /**
@@ -173,7 +255,7 @@ function railsWithoutRoom(
 }
 
 /** Set on a rail that ends above the input (design/styles.css). */
-const LIFTED = "data-rail-lifted";
+export const LIFTED = "data-rail-lifted";
 
 /**
  * Set instead on a rail that should end above the input and has no room there
@@ -232,6 +314,14 @@ export function usePromptFoot(
     const publish = () => {
       const height = notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       root.style.setProperty("--prompt-notices", `${height}px`);
+      const cardUp = root.hasAttribute("data-card-stack-open");
+      // Centred by its middle, the input keeps its middle at any width.
+      const drawn = dock.getBoundingClientRect();
+      const centre = (drawn.left + drawn.right) / 2;
+      const half = withProbe((px) => px(PROMPT_USUAL_WIDTH)) / 2;
+      const narrowed = narrowedWidth({ left: centre - half, right: centre + half }, rails, cardUp);
+      if (narrowed === undefined) root.style.removeProperty(PROMPT_NARROWED);
+      else root.style.setProperty(PROMPT_NARROWED, `${narrowed}px`);
       const input = dock.getBoundingClientRect();
       const wanted = new Set(
         rails.filter(
@@ -240,12 +330,7 @@ export function usePromptFoot(
             (rail.querySelector(EXPANDED_PANEL) !== null || rail.hasAttribute(OVERFLOWS)),
         ),
       );
-      const without = railsWithoutRoom(
-        input,
-        rails,
-        wanted,
-        root.hasAttribute("data-card-stack-open"),
-      );
+      const without = railsWithoutRoom(input, rails, wanted, cardUp);
       for (const rail of rails) {
         rail.toggleAttribute(LIFTED, wanted.has(rail) && !without.has(rail));
         rail.toggleAttribute(HEADERS_ONLY, without.has(rail));
@@ -314,6 +399,7 @@ export function usePromptFoot(
       window.removeEventListener("resize", publish);
       root.style.removeProperty("--prompt-notices");
       root.style.removeProperty("--prompt-panels");
+      root.style.removeProperty(PROMPT_NARROWED);
       root.removeAttribute(ON_PANELS);
       for (const rail of rails) {
         rail.removeAttribute(LIFTED);
