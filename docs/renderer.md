@@ -778,32 +778,45 @@ With a 300px rail that is a page narrower than 1,192px (twice the rail, the 560p
 A marked rail ends `--space-4` above the input's top, less the last turn's whole 108px lane (`LAST_TURN_LANE`): its bottom padding is `--prompt-floor` plus `--prompt-height`, the lane and the air (`design/styles.css`).
 The lane is kept whether a turn shows or not, so a message coming or fading never moves the panel.
 The padding eases with the rail's own transition, a cut under reduced motion, so a resize that brings the mark moves the panel smoothly; the composer's growth, published alone as `--prompt-growth`, is the rail's bottom margin, which no transition eases, so the panel moves with each new line at once.
-The input keeps its place; a panel that no longer fits above it folds to its header.
+The input keeps its place; on the right rail, a panel that no longer fits above it folds to its header.
+The left rail scrolls instead of folding (`docs/ui-plugins.md`, "When a rail runs out of room"):
+it is also marked while its panels need more than its whole height, expanded or not (`data-rail-overflows`),
+since scrolled, its foot holds no header that stays put for the input to stand on,
+and it scrolls in the room above the input.
+Its bands are margins, not padding, so its bottom margin carries the padding's sum and the composer's growth together, and it moves at once, with no ease.
+Its overflow mark reads its panels against the row less its bands, which the rail ending higher does not change, so it cannot undo itself either.
 Where the input already clears a rail, nothing changes.
-The hook also marks every rail whose columns the input shares,
-expanded panel or not,
-as `data-rail-beside-input`:
-only such a rail folds its panels for room,
-and any other scrolls instead (`docs/ui-plugins.md`,
-"When a rail runs out of room").
-That mark reads columns alone, which neither folding nor scrolling changes, so it cannot undo itself either.
 A card changes nothing either: no card is narrower than the input's 560px, so a card folds the rails wherever the input would share their columns ("Whole-window size"), and its room and place are what they were.
 The mark reads columns, which the rail ending higher leaves alone, and which panels fit down to the window's bottom, which the rail ending higher does not change; a lifted rail's collapsed headers lift nothing, so the mark cannot undo itself.
 
 **The header-only fallback.**
-A rail whose room above a one-line input could not show a header for each of its panels does not end above the input: it is marked `data-rail-headers-only` instead.
+A right rail whose room above a one-line input could not show a header for each of its panels does not end above the input: it is marked `data-rail-headers-only` instead.
+The left rail never is: it scrolls to its headers in whatever room it has.
 It keeps the window's height, folds every panel to its header and stacks them all at its foot, its top group included, and the input stands on all of them.
 Its held panels stay held, so the width the rails ask for does not change; a visible header alone does not make a panel held.
-The room is judged against the headers the other rail leaves under the input, as the ladder run over that rail's whole height counts them, More included (`data-rail-foot`, or `data-rail-headers` once that rail is itself header-only).
+The room is judged against the headers the other rail leaves under the input,
+as the ladder run over that rail's whole height counts them,
+More included (`data-rail-foot`,
+or `data-rail-headers` once that rail is itself header-only);
+the left rail leaves its collapsed headers at its foot,
+and none while it overflows,
+since it then ends above the input.
 None of that reads the draft's growth or the lift's own folds, so the mark cannot undo itself; a long draft may therefore still gather headers of a lifted rail into More.
 A window too short for every header on a full-height rail still gathers some into More.
 A held panel (`data-side-panel-held`) is one that would have its body open at the rail's full height but is folded, or gathered into More, only to clear the message box, by the lift or by the header-only fallback.
 The room down to the window's bottom is read from the rail row (`[data-rail-row]`), never the rail: a rail is never shorter than its padding, which over a tall stack of headers passes the row's height.
-`window-size.spec.ts` ("a short window's full right rail settles") holds a rail of five panels still at two window sizes where these rules once took turns, and ("two tall header stacks") keeps the headers on a rail the lift would not help.
+`window-size.spec.ts` ("a short window's full right rail settles") holds a rail of five panels still at two window sizes where these rules once took turns,
+("two tall header stacks") keeps the headers on a rail the lift would not help,
+and ("a rail counts no header under the main message from a left rail that scrolls above it") lifts the right rail beside a left rail whose foot headers outgrow it.
 A window only narrowed moves the input across the rails without resizing either, so the hook also listens for the window's resize.
 
 A panel the rail makes shorter keeps its page at full height and scrolls its body from the top, as any panel with less room than its page asks does: Tasks keeps its first group, waiting on you, in sight.
 A panel whose manifest says `newestLast` (Activity) reads newest last, so the window keeps its end in sight (`SidePanelChrome`): the panel's body lays out from its end (`column-reverse`) and its page keeps its height.
 When the window gives the panel less room than its page asks, the body shows the page's end and scrolls up to the rest, so the newest line stays in view with no scroll request from the page.
+On the left rail,
+which scrolls past panels at their full height,
+such a panel gives up height first,
+down to the four-row minimum or the rail's whole room (`design/styles.css`),
+so the rail scrolling from its top does not take its end out of view.
 A reader who scrolled the list away keeps their place.
 `window-size.spec.ts` ("keeps a lone expanded side panel clear of the main message") checks at every Size from 100% up (a smaller Size only gives the page more room), in the smallest, a 1080 × 720, a 1200 × 800 and a 1440 × 900 window, with Activity and then Tasks expanded alone and no card up, that a drawn panel shares no area with the input, the last turn above it or the notices under it, and that Activity's newest line lies whole inside its panel's body.

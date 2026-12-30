@@ -4,15 +4,19 @@
       "id": "rail-scrolls-instead-of-folding",
       "kind": "fix",
       "area": "other",
-      "title": "A full side rail scrolls instead of folding its panels",
-      "body": "When the open panels on a side rail need more room than the window gives them, the rail now scrolls, and each open panel keeps at least four rows. Before, the rail folded some of them to their headers, and you could only read them one after another. In a narrow window where the message box reaches into a rail, that rail still folds its panels as before.",
+      "title": "The left rail scrolls instead of folding its panels",
+      "body": "When the open panels on the left rail need more room than the window gives them, the rail now scrolls instead of folding them to their headers. Before, you could only read them one after another. In a narrow window, the rail ends above the message box and still scrolls. The right rail folds its panels as before.",
       "picture": {
         "dark": "rail-scrolls-instead-of-folding-dark.webp",
         "light": "rail-scrolls-instead-of-folding-light.webp",
         "alt": "The left rail with the Tokyo, London, Paris, Sydney and Berlin clocks all open and a scroll bar beside them, more of the rail below, and the message box at the window's foot."
       },
-      "docsSite": ["panels"],
-      "provenance": { "origin": "change" }
+      "docsSite": [
+        "panels"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
     }
   ]
 }

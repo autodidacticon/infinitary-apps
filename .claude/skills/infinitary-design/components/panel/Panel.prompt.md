@@ -146,9 +146,11 @@ A drag of a row in Settings → Panels shows no zone: that row has its own Remov
 
 **When a rail runs out of room.**
 Expanded bodies keep four list rows (`--rail-body-min-height`, 124 px, owned by `tokens/rails.css`); a body whose complete content is shorter needs only its content height.
-When their shares would fall below that minimum, a rail the message box does not reach scrolls: each open panel keeps its minimum, nothing folds, and the rail's padding bands under the window controls and at its foot stay clear, so nothing scrolls under them and focus brings a panel into view between them.
-The scroll bar is the shared one (`tokens/scrollbars.css`).
-On a rail the message box reaches, where the box may stand on its foot headers, panels farthest from their anchored end fold to headers first: the lowest top panel or highest bottom panel, with top winning equal distances.
+The left rail never folds: when its panels need more room than it has, it scrolls, and each open panel keeps its full height, a content panel all of its page and a fill panel what the others leave, at least that minimum.
+A panel that reads newest last, such as Activity, gives up height first, down to that minimum or the rail's whole room, so its newest line stays in sight.
+Its bands under the window controls and at its foot stay clear, so nothing scrolls under them, its bar runs between them, and focus brings a panel into view between them; where the message box reaches into its columns, it ends above the box and its last-turn lane.
+Its scroll bar is the shared one (`tokens/scrollbars.css`), at the rail's inner edge in either language.
+On the right rail, when the expanded panels' shares would fall below that minimum, panels farthest from their anchored end fold to headers first: the lowest top panel or highest bottom panel, with top winning equal distances.
 An explicit expand pins that panel after unpinned panels, using the existing false collapse record, not a new setting.
 Folds are window state only and disappear when room returns.
 A folded chevron reads “Expand [title] folded for room”.

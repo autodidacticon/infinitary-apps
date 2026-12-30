@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useState } from "react";
+import { SCROLLING_RAIL } from "../plugins/railRoom";
 
 /**
  * What the main message's foot stands on (docs/renderer.md, "Collapsed
@@ -14,7 +15,9 @@ import { type RefObject, useEffect, useState } from "react";
  * the window, so on a page narrow enough that the input shares a rail's
  * columns the panel would run under it. That rail ends above the input
  * instead (`data-rail-lifted`, docs/renderer.md "Expanded panels beside the
- * input"), and its foot holds no header the input could stand on.
+ * input"), and its foot holds no header the input could stand on. So does
+ * the rail that scrolls instead of folding (plugins/railRoom.ts,
+ * `SCROLLING_RAIL`) once its panels need more than its whole height.
  */
 
 /** A box's edges, as `getBoundingClientRect()` gives them. */
@@ -74,11 +77,21 @@ const EXPANDED_PANEL =
 /**
  * How many headers the room ladder (plugins/Rail.tsx), run over the rail's
  * whole height, leaves at its foot (`FOOT_COUNT`) and, folded to headers
- * only, on all of it (`HEADER_COUNT`), More included. Neither depends on
- * what this hook decides.
+ * only, on all of it (`HEADER_COUNT`), More included. The rail that scrolls
+ * instead of folding counts its collapsed headers at its foot, none while it
+ * overflows, and every header. Neither depends on what this hook decides.
  */
 export const FOOT_COUNT = "data-rail-foot";
 export const HEADER_COUNT = "data-rail-headers";
+
+/**
+ * Set by plugins/Rail.tsx on the rail that scrolls instead of folding while
+ * its panels need more than its whole height. Beside the input it ends above
+ * it with or without an expanded panel: scrolled, its foot holds no header
+ * that stays put for the input to stand on. Like the counts, it never depends
+ * on what this hook decides.
+ */
+export const OVERFLOWS = "data-rail-overflows";
 
 /**
  * Whether `rail`, ended above a one-line input that stands on `stacked`
@@ -125,7 +138,9 @@ function overHeaders(input: Pick<Edges, "left" | "right">, rail: HTMLElement): b
 /**
  * Which of the `wanted` rails have no room for their headers above `input`.
  * A rail drawn as headers only puts all of them under the input, which can
- * only take room from another, so each pass adds rails and none leaves.
+ * only take room from another, so each pass adds rails and none leaves. The
+ * rail that scrolls instead of folding is never one: it scrolls to its
+ * headers in whatever room it has.
  */
 function railsWithoutRoom(
   input: Pick<Edges, "left" | "right">,
@@ -144,20 +159,18 @@ function railsWithoutRoom(
   for (let added = true; added; ) {
     added = false;
     for (const rail of wanted) {
-      if (without.has(rail) || liftedRoomShowsHeaders(rail, cardUp ? 0 : stacked(rail))) continue;
+      if (
+        without.has(rail) ||
+        rail.getAttribute("data-rail") === SCROLLING_RAIL ||
+        liftedRoomShowsHeaders(rail, cardUp ? 0 : stacked(rail))
+      )
+        continue;
       without.add(rail);
       added = true;
     }
   }
   return without;
 }
-
-/**
- * Set on a rail whose columns the input shares, whether or not it has an
- * expanded panel. Only such a rail folds its panels for room; any other
- * scrolls (plugins/Rail.tsx).
- */
-export const BESIDE_INPUT = "data-rail-beside-input";
 
 /** Set on a rail that ends above the input (design/styles.css). */
 const LIFTED = "data-rail-lifted";
@@ -196,7 +209,8 @@ function readPx(styles: CSSStyleDeclaration, name: string): number {
  * so its top stays clear of the Firstmate's frame. It also marks each rail
  * with an expanded or held panel whose columns the input shares and room
  * above it for its headers (`data-rail-lifted`), or without that room
- * `data-rail-headers-only`.
+ * `data-rail-headers-only`, and lifts the rail that scrolls instead of
+ * folding beside the input while it overflows (`OVERFLOWS`).
  *
  * A header that steps aside while a card is up keeps its box, so what this
  * reads never depends on what it decided, and the two cannot take turns.
@@ -219,11 +233,12 @@ export function usePromptFoot(
       const height = notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       root.style.setProperty("--prompt-notices", `${height}px`);
       const input = dock.getBoundingClientRect();
-      const beside = new Set(
-        rails.filter((rail) => sharesColumns(input, rail.getBoundingClientRect())),
-      );
       const wanted = new Set(
-        [...beside].filter((rail) => rail.querySelector(EXPANDED_PANEL) !== null),
+        rails.filter(
+          (rail) =>
+            sharesColumns(input, rail.getBoundingClientRect()) &&
+            (rail.querySelector(EXPANDED_PANEL) !== null || rail.hasAttribute(OVERFLOWS)),
+        ),
       );
       const without = railsWithoutRoom(
         input,
@@ -232,7 +247,6 @@ export function usePromptFoot(
         root.hasAttribute("data-card-stack-open"),
       );
       for (const rail of rails) {
-        rail.toggleAttribute(BESIDE_INPUT, beside.has(rail));
         rail.toggleAttribute(LIFTED, wanted.has(rail) && !without.has(rail));
         rail.toggleAttribute(HEADERS_ONLY, without.has(rail));
       }
@@ -272,7 +286,10 @@ export function usePromptFoot(
     });
     const watch = () => {
       for (const rail of rails)
-        changes.observe(rail, { childList: true, attributeFilter: [FOOT_COUNT, HEADER_COUNT] });
+        changes.observe(rail, {
+          childList: true,
+          attributeFilter: [FOOT_COUNT, HEADER_COUNT, OVERFLOWS],
+        });
       for (const panel of document.querySelectorAll("[data-rail] > *")) {
         sizes.observe(panel);
         changes.observe(panel, {
@@ -299,7 +316,6 @@ export function usePromptFoot(
       root.style.removeProperty("--prompt-panels");
       root.removeAttribute(ON_PANELS);
       for (const rail of rails) {
-        rail.removeAttribute(BESIDE_INPUT);
         rail.removeAttribute(LIFTED);
         rail.removeAttribute(HEADERS_ONLY);
       }

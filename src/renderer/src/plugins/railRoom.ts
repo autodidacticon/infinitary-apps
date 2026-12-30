@@ -1,3 +1,5 @@
+import type { RailSide } from "@shared/plugins/manifest";
+
 /** Visible direct rail children that occupy space, including the rail's own controls. */
 export const RAIL_CONTENTS_SELECTOR =
   "[data-rail] > :is([data-side-panel], [data-create-panel-slot], [data-rail-more]):not([hidden])";
@@ -15,6 +17,16 @@ export type RailRoomPanel = {
 };
 
 /**
+ * The rail that scrolls when its panels need more room than it has, instead
+ * of folding them to their headers or gathering them into More (outside
+ * request #2822): each open panel stays at its full height. Where the input
+ * reaches into its columns it ends above the input and the last turn's lane
+ * (app/promptFoot.ts), so nothing it scrolls passes under them. The other
+ * rail keeps the fold ladder below.
+ */
+export const SCROLLING_RAIL: RailSide = "left";
+
+/**
  * The panels a rail folds to their headers, the ones it hides into its More
  * row, and whether it scrolls instead (`data-rail-scrolls`, design/styles.css).
  */
@@ -23,27 +35,6 @@ export type RailRoom = {
   hidden: ReadonlySet<string>;
   scrolls?: boolean;
 };
-
-function needed(panels: readonly RailRoomPanel[], gap: number): number {
-  return (
-    panels.reduce((sum, panel) => sum + panel.header + (panel.collapsed ? 0 : panel.body), 0) +
-    Math.max(0, panels.length - 1) * gap
-  );
-}
-
-/**
- * A rail the input does not reach (app/promptFoot.ts, `BESIDE_INPUT`): it
- * folds and hides nothing, and scrolls when its panels need more than
- * `height`. Only a rail the input reaches folds, since the input may stand on
- * its foot headers, which a rail scrolled to its middle would move under it.
- */
-export function scrollingRoom(
-  panels: readonly RailRoomPanel[],
-  height: number,
-  gap: number,
-): RailRoom {
-  return { folded: new Set(), hidden: new Set(), scrolls: needed(panels, gap) > height };
-}
 
 /**
  * The panels folded only for the input, by the lift or the header-only
@@ -95,7 +86,9 @@ export function railRoom(
       Number(a.pinned) - Number(b.pinned) ||
       (distances.get(b.id) ?? 0) - (distances.get(a.id) ?? 0),
   );
-  let required = needed(panels, gap);
+  let required =
+    panels.reduce((sum, panel) => sum + panel.header + (panel.collapsed ? 0 : panel.body), 0) +
+    Math.max(0, panels.length - 1) * gap;
   for (const panel of candidates) {
     if (required <= height) break;
     if (!panel.collapsed) {

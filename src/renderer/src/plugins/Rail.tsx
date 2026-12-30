@@ -15,7 +15,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useHeldFocus } from "../app/projectFocus";
-import { BESIDE_INPUT, FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY } from "../app/promptFoot";
+import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY, OVERFLOWS } from "../app/promptFoot";
 import { useAtRest } from "../app/stage/atRest";
 import { RowMenu } from "../design/core/RowMenu";
 import { focusWithRing } from "../design/focus";
@@ -33,7 +33,7 @@ import { isPanelRemoveKey, PANEL_MOVE_KEYS, PANEL_REMOVE_KEYS, panelStepOf } fro
 import { panelRail, type RailSaid, shortParts, summaryLine, useRailSaid } from "./panelRail";
 import { removablePanel } from "./panelRemoveQuestion";
 import { railFolds, useRailFolds } from "./railFolds";
-import { headersOnlyRoom, heldByLift, type RailRoom, railRoom, scrollingRoom } from "./railRoom";
+import { headersOnlyRoom, heldByLift, type RailRoom, railRoom, SCROLLING_RAIL } from "./railRoom";
 import { railStore, useBodyFocusAsk, usePanelCollapsed, useRailLayout } from "./railStore";
 import { SaidLine } from "./SaidLine";
 import { SaidParts } from "./SaidParts";
@@ -128,18 +128,28 @@ export function Rail({
         "[data-side-panel-body], [data-side-panel-body] > *, [data-side-panel-body] iframe",
       ))
         observer.observe(element);
+      if (side === SCROLLING_RAIL) {
+        // Its bands are margins (design/styles.css), so its box is the room
+        // it scrolls in, and unlifted that room is the row less the bands.
+        const overflows = rail.scrollHeight - (row - ownPadding) > 1;
+        rail.toggleAttribute(OVERFLOWS, overflows);
+        const atFoot = overflows
+          ? 0
+          : readings.filter((panel) => panel.end === "bottom" && panel.collapsed).length;
+        rail.setAttribute(FOOT_COUNT, String(atFoot));
+        rail.setAttribute(HEADER_COUNT, String(readings.length));
+        railFolds.note(side, {
+          folded: new Set(),
+          hidden: new Set(),
+          scrolls: rail.scrollHeight - rail.clientHeight > 1,
+        });
+        return;
+      }
       // Before the core writes the arrangement, the newest More pick still
       // leads the saved priority list.
       const picked = layout.morePick ?? layout.panelOrder?.[0];
-      const ladder = rail.hasAttribute(HEADERS_ONLY)
-        ? headersOnlyRoom
-        : rail.hasAttribute(BESIDE_INPUT)
-          ? railRoom
-          : scrollingRoom;
+      const ladder = rail.hasAttribute(HEADERS_ONLY) ? headersOnlyRoom : railRoom;
       const now = ladder(readings, height, gap, header, picked);
-      // The counts the input reads (app/promptFoot.ts) matter only once it
-      // reaches this rail, which then folds: they stay the fold ladder's
-      // whatever the rail draws now.
       const full = railRoom(readings, unlifted, gap, header, picked);
       const held = heldByLift(now, full);
       const alone = headersOnlyRoom(readings, unlifted, gap, header, picked);
@@ -163,14 +173,7 @@ export function Rail({
     // A rail held taller than its row keeps its box as the row resizes.
     if (rail.parentElement) observer.observe(rail.parentElement);
     const mutations = new MutationObserver((changes) => {
-      if (
-        changes.some(
-          (change) =>
-            change.target !== rail ||
-            change.attributeName === HEADERS_ONLY ||
-            change.attributeName === BESIDE_INPUT,
-        )
-      )
+      if (changes.some((change) => change.target !== rail || change.attributeName === HEADERS_ONLY))
         schedule();
     });
     mutations.observe(rail, {
@@ -178,7 +181,7 @@ export function Rail({
       subtree: true,
       characterData: true,
       attributes: true,
-      attributeFilter: ["data-side-panel-off-rail", HEADERS_ONLY, BESIDE_INPUT],
+      attributeFilter: ["data-side-panel-off-rail", HEADERS_ONLY],
     });
     measure();
     return () => {

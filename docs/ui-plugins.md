@@ -1266,26 +1266,32 @@ Settings' tabs run down a column on its left (the design skill's `components/cor
 `Rail.tsx` measures the rail’s available height, excluding padding and the create-panel invitation, and reads the minimum from the design skill’s `--rail-body-min-height` token.
 Bodies with less than four rows of content need only their full content height.
 
-A rail the message box does not reach folds nothing (outside request #2822):
-when its panels need more than that height,
-`scrollingRoom` (`railRoom.ts`) marks it `data-rail-scrolls`,
-and the rail scrolls,
-each open panel keeping its four-row minimum (`design/styles.css`).
-The rail clips the bands its padding keeps clear,
-under the window's controls and at its foot,
-so nothing scrolls under them,
-and its `scroll-padding` keeps a panel that focus brings into view out of them.
+The left rail (`SCROLLING_RAIL`, `railRoom.ts`) folds nothing (outside request #2822):
+when its panels need more than its height, it scrolls, marked `data-rail-scrolls`,
+and each open panel keeps its full height (`design/styles.css`):
+a content panel all of its page,
+and a fill panel what the others leave,
+at least the four-row minimum,
+its page scrolling inside.
+A panel that reads newest last (`newestLast`, Activity) gives up height first instead,
+down to that minimum or the rail's whole room,
+so its body shows its newest line before the rail scrolls (`docs/renderer.md`).
+Its bands under the window's controls and at its foot are margins, not padding,
+so its box is the room it scrolls in:
+its bar runs between the bands,
+and focus scrolls a panel into that room, never under a band.
 F6 into a panel whose page runs in a frame scrolls the panel into view, never the frame inside its body, so the body keeps its place (`focusPanelFrame`).
 The rail takes the pointer itself while it scrolls, so its bar can be dragged and a wheel over the gaps between panels scrolls it.
+Its bar then stands at its inner edge in either language,
+beside the panels' own bars at the window's edge,
+and the rail's inner padding gives up the bar's room where bars take room (`tokens/scrollbars.css`).
+A panel held for a move drops only where the rail shows (`columnTargets`, `panelDrag.ts`): the places scrolled out of its room come into reach as it scrolls.
 A panel scrolled out of view is still drawn: its page keeps running, and the window's answer about its panels calls it drawn.
-Only a rail the message box reaches,
-marked `data-rail-beside-input` (`docs/renderer.md`,
-"Expanded panels beside the input"),
-folds instead,
-since the message box may stand on its foot headers,
-which a rail scrolled to its middle would move under it.
+Where the message box reaches into its columns,
+it ends above the box and its last-turn lane while it has an expanded panel or its panels need more than its whole height (`data-rail-overflows`),
+and scrolls in that room (`docs/renderer.md`, "Expanded panels beside the input").
 
-On such a rail, `railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
+On the right rail, `railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
 The rail's newest explicit expand folds after every other panel,
 older expands included,
 so the panel just expanded opens and another folds in its place;
