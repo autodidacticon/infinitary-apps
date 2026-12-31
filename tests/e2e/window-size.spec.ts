@@ -1228,7 +1228,7 @@ test("a rail counts no header under the main message from a left rail that scrol
 });
 
 /** The left rail's room, and what one open panel's header and the four-row minimum need, in px. */
-function leftRailRoom(page: Page): Promise<number[]> {
+function leftRailRoom(page: Page): Promise<{ room: number; need: number }> {
   return page.locator('[data-rail="left"]').evaluate((node) => {
     const probe = document.createElement("div");
     probe.style.cssText =
@@ -1236,7 +1236,7 @@ function leftRailRoom(page: Page): Promise<number[]> {
     document.body.append(probe);
     const need = probe.getBoundingClientRect().height;
     probe.remove();
-    return [node.clientHeight, need];
+    return { room: node.clientHeight, need };
   });
 }
 
@@ -1297,8 +1297,8 @@ test("the main message narrows to leave a left rail beside it room over the othe
     // One open panel's header and four rows fit in the room the rail keeps,
     // and a wheel over the rail scrolls it to its lowest panel.
     const expectLeftRailReached = async () => {
-      const [room, usable] = await leftRailRoom(page);
-      expect(room).toBeGreaterThanOrEqual(usable);
+      const { room, need } = await leftRailRoom(page);
+      expect(room).toBeGreaterThanOrEqual(need);
       const box = await left.boundingBox();
       if (!box) throw new Error("The left rail is not drawn");
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -1425,8 +1425,8 @@ test("in the smallest window at 150% the main message stands aside to where the 
     // Inside the window, aside from its middle.
     expect(within(placed.box, placed.window)).toEqual([]);
     expect(placed.middle).toBeLessThan(placed.window.width / 2);
-    const [room, usable] = await leftRailRoom(page);
-    expect(room).toBeGreaterThanOrEqual(usable);
+    const { room, need } = await leftRailRoom(page);
+    expect(room).toBeGreaterThanOrEqual(need);
     // The lowest header starts out of the rail's view, and the wheel brings it in.
     const box = await left.boundingBox();
     if (!box) throw new Error("The left rail is not drawn");
