@@ -1,5 +1,6 @@
 import type React from "react";
 import { type Ref, useEffect, useLayoutEffect, useState } from "react";
+import { promptAside } from "./promptFoot";
 import { useShellStore } from "./store";
 
 /** The least room under the message box a hint stands in: its own height, and air to the box and the window's edge. */
@@ -108,9 +109,10 @@ export function KeyHintBox({
               }),
         }
       : {
-          // Centred on the message box, which follows the card's column, and never past the window.
-          left: `calc(var(--space-4) + ${2 * Math.max(0, cardShift)}px)`,
-          right: `calc(var(--space-4) + ${2 * Math.max(0, -cardShift)}px)`,
+          // Centred on the message box, which follows the card's column and
+          // stands aside of it where a rail asks (./promptFoot), and never past the window.
+          left: `calc(var(--space-4) + 2 * max(0px, ${promptAside(cardShift)}))`,
+          right: `calc(var(--space-4) + 2 * max(0px, -1 * ${promptAside(cardShift)}))`,
           width: "fit-content",
           marginInline: "auto",
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,

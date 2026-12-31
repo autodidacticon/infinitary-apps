@@ -23,7 +23,7 @@ import { focusTakenElsewhere } from "./focusRecovery";
 import { interruptFromField, useMessageBoxInterrupt } from "./interrupt";
 import { useCommandKeys } from "./keyHints";
 import { LastTurn, useCardUp } from "./LastTurn";
-import { PROMPT_NARROWED, PROMPT_SHIFTED, PROMPT_USUAL_WIDTH, usePromptFoot } from "./promptFoot";
+import { PROMPT_NARROWED, PROMPT_USUAL_WIDTH, promptAside, usePromptFoot } from "./promptFoot";
 import { lastTurnLane, lastTurnRise, promptFoldsRails, promptShellMax } from "./promptGeometry";
 import { QuietNotice } from "./QuietNotice";
 import { foldRails, useShellLayout } from "./shellLayout";
@@ -42,8 +42,7 @@ export const PROMPT_WIDTH = `min(${PROMPT_USUAL_WIDTH}, var(${PROMPT_NARROWED}, 
 
 /** Where the input and its notices are centred: under the card's column, and
  *  aside where the narrowed input must stand clear of a rail (./promptFoot). */
-const promptLeft = (cardShift: number) =>
-  `calc(50% + ${cardShift}px + var(${PROMPT_SHIFTED}, 0px))`;
+const promptLeft = (cardShift: number) => `calc(50% + ${promptAside(cardShift)})`;
 
 /**
  * A key hint as a sentence writes it: a letter pressed with no modifier, the

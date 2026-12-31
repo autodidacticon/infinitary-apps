@@ -1274,7 +1274,8 @@ Every hint reads the installed map, the same keys the window resolves.
 
 The key reminder, the next-keys hint and the cursor's keys draw in one box (`KeyHintBox`, `src/renderer/src/app/KeyHintBox.tsx`), which never covers the message box.
 It stands at the bottom of the window where 64 px or more are free under the message box and its notices, in Settings, and over a maximized card, which has no message box.
-With less room, as in a laptop's window (`docs/renderer.md`, "Short windows"), it stands above the box in one 28 px row as wide as its words, centred on the box.
+With less room, as in a laptop's window (`docs/renderer.md`, "Short windows"), it stands above the box in one 28 px row as wide as its words, centred on the box,
+which follows the card's column and stands aside of it where the left rail needs the room (`promptAside` in `src/renderer/src/app/promptFoot.ts`, `docs/renderer.md`, "Expanded panels beside the input").
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
@@ -1282,7 +1283,8 @@ the hint takes the line of the captain's own words over it,
 so the reply stays in sight.
 A list of keys too long for one row takes two and may cover the pager's count.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
-`tests/e2e/laptop-card-height.spec.ts` checks both places.
+`tests/e2e/laptop-card-height.spec.ts` checks both places,
+and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside.
 
 ### The key reminder
 

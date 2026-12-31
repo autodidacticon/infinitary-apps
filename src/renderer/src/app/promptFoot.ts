@@ -164,6 +164,15 @@ export const PROMPT_NARROWED = "--prompt-narrowed";
 /** Published while the narrowed input stands aside from where it is centred, in px. */
 export const PROMPT_SHIFTED = "--prompt-shifted";
 
+/**
+ * How far right of the window's middle the input is centred, as a CSS sum:
+ * under the card's column (`cardShift`, px), and aside where the narrowed
+ * input must stand clear of a rail (`PROMPT_SHIFTED`). Its notices and a key
+ * hint drawn above it (./KeyHintBox) centre on it by this same sum.
+ */
+export const promptAside = (cardShift: number) =>
+  `(${cardShift}px + var(${PROMPT_SHIFTED}, 0px))`;
+
 /** How the input is drawn instead of at its usual width and place, in px. */
 type Narrowing = { width: number; shift: number };
 
