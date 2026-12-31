@@ -45,6 +45,19 @@ export function NextKeysHint() {
 }
 
 /**
+ * How a page above a narrowed box packs a key that does not fit as rows:
+ * `rows` as every page, `lines` as one paragraph in the same order, each line
+ * filled from the drawn widths, and `more-first` with More beside the first
+ * key, so Tab stays in sight where even that paragraph does not fit.
+ */
+type Packing = "rows" | "lines" | "more-first";
+const TIGHTER: Record<Packing, Packing | null> = {
+  rows: "lines",
+  lines: "more-first",
+  "more-first": null,
+};
+
+/**
  * The keys one page of wait `wait`'s strip shows, from `start`: all of them,
  * or while `capped`, as many as fit (`fit`, null until measured).
  */
@@ -63,16 +76,16 @@ function NextKeysPage({
   const system = thisDesktop().keys;
   const [start, setStart] = useState(0);
   const [fit, setFit] = useState<number | null>(null);
-  const [tight, setTight] = useState(false);
+  const [packing, setPacking] = useState<Packing>("rows");
   const shown = next.slice(start, fit === null ? undefined : start + fit);
   const hidden = shown.length < next.length;
   const told = useRef<boolean | null>(null);
 
   // Before paint, while capped and until the keys fit: keep those whose row ends inside the
   // box, one less for the More keys entry the cut brings, and measure again. A page with room
-  // for one key alone, such as a name wrapped over lines, draws More beside the lead and leaves
-  // out the Esc line. Only the page as it stays tells the main process whether Tab has keys to
-  // show: a measuring draw in between would hand Tab over and back.
+  // for one key alone, such as a name wrapped over lines, leaves out the Esc line and packs
+  // tighter at each measure. Only the page as it stays tells the main process whether Tab has
+  // keys to show: a measuring draw in between would hand Tab over and back.
   useLayoutEffect(() => {
     const el = box.current;
     if (capped && el && el.scrollHeight > el.clientHeight) {
@@ -82,8 +95,9 @@ function NextKeysPage({
         setFit(Math.max(1, fits.length - 1));
         return;
       }
-      if (!tight) {
-        setTight(true);
+      const tighter = TIGHTER[packing];
+      if (tighter) {
+        setPacking(tighter);
         return;
       }
     }
@@ -99,49 +113,49 @@ function NextKeysPage({
         const after = start + shown.length;
         setStart(after >= next.length ? 0 : after);
         setFit(null);
-        setTight(false);
+        setPacking("rows");
       }),
     [wait, start, shown.length, next.length],
   );
 
   const lead = next[0];
   if (!lead) return null;
+  const lines = packing !== "rows";
+  // In rows a key and its words are a row's part; in lines they are words of the paragraph.
+  const part: React.CSSProperties = lines
+    ? { marginInlineEnd: "var(--space-4)" }
+    : { display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" };
+  const words = (color: string): React.CSSProperties =>
+    lines ? { color, marginInlineStart: "var(--space-2)" } : { color };
   const more = hidden && (
-    <span
-      data-next-keys-more=""
-      style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}
-    >
+    <span data-next-keys-more="" style={part}>
       <KeyCap>{chordLabel({ key: "Tab" }, system)}</KeyCap>
-      <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysMore()}</span>
+      <span style={words("var(--fg-3)")}>{m.shellNextKeysMore()}</span>
     </span>
   );
-  return (
+  const keys = (
     <>
-      <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
+      <span style={part}>
         <KeyCap lit>{chordLabel(lead.binding, system)}</KeyCap>
-        <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysThen()}</span>
+        <span style={words("var(--fg-3)")}>{m.shellNextKeysThen()}</span>
       </span>
-      {tight && more}
+      {packing === "more-first" && more}
       {shown.map(({ id, binding }) => (
-        <span
-          key={`${id} ${chordLabel(binding.second, system)}`}
-          data-next-key={id}
-          style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}
-        >
+        <span key={`${id} ${chordLabel(binding.second, system)}`} data-next-key={id} style={part}>
           <KeyCap>{chordLabel(binding.second, system)}</KeyCap>
-          <span style={{ color: "var(--fg-2)" }}>
-            {commandEntry(id, panels, system)?.label ?? id}
-          </span>
+          <span style={words("var(--fg-2)")}>{commandEntry(id, panels, system)?.label ?? id}</span>
         </span>
       ))}
-      {!tight && more}
-      {!tight && (
-        <span
-          style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--fg-3)" }}
-        >
-          {m.shellNextKeysHint()}
-        </span>
-      )}
+      {packing !== "more-first" && more}
+    </>
+  );
+  if (lines) return <span style={{ flex: "1 1 100%" }}>{keys}</span>;
+  return (
+    <>
+      {keys}
+      <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>
+        {m.shellNextKeysHint()}
+      </span>
     </>
   );
 }

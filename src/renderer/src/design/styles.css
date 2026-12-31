@@ -201,6 +201,12 @@ html[data-rails-folded-for-prompt] {
 [dir="rtl"] [data-rail-row] {
   flex-direction: row-reverse;
 }
+/* A key hint's key stays whole on one line: its box may let a long name break
+   anywhere (KeyHintBox), and a row short of room would otherwise shrink a key
+   too and break it, between a two-key shortcut's steps or inside a chord. */
+[data-key-hint-place] kbd {
+  white-space: nowrap;
+}
 /* A key's chord reads in the order it is pressed, ⌘ then L, in either
    direction. */
 [dir="rtl"] kbd,

@@ -1295,7 +1295,8 @@ which follows the card's column and stands aside of it where the left rail needs
 `docs/renderer.md`,
 "Expanded panels beside the input"),
 and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
-There a command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it, and the key beside it stays on one line.
+There a command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it.
+A key in a hint stays whole on one line wherever it stands.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
@@ -1305,8 +1306,9 @@ A list of keys too long for one row takes two and may cover the pager's count.
 Over a narrowed box it takes as many rows as the last turn's lane holds (`LAST_TURN_LANE`), where a rail lifted over the box ends,
 and the keys that do not fit wait behind Tab, which the list names last, as More keys, and which shows the next of them ("Two-key shortcuts");
 once the box is no longer narrowed, the list shows whole again and Tab moves focus as usual.
-A page there with room for only one key draws More beside the first key and leaves out the closing line that names Esc,
-which keeps the longest name a panel's manifest allows whole even where the first mate's reply leaves the hint the least room.
+A page there with room for only one key leaves out the closing line that names Esc and runs as one paragraph, each line filled to the box's width,
+which keeps a panel's longest name whole beside a long key such as Ctrl+Alt+Shift+F12 even where the first mate's reply leaves the hint the least room;
+where even that paragraph does not fit, More moves beside the first key, so Tab stays in sight and only the name's end is cut.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
 and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,

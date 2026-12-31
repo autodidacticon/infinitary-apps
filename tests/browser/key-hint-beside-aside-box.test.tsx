@@ -3,6 +3,7 @@ import { type NextKey, nextKeys, type PanelCommand, panelCommandId } from "@shar
 import { DEFAULT_KEYMAP_SNAPSHOT, presetKeymap, resolveBindings } from "@shared/keymap";
 import { TMUX_PREFIX } from "@shared/keyPresets";
 import { DEFAULT_KEY_REMINDERS } from "@shared/keyReminders";
+import { type KeySystem, PLATFORM_ATTRIBUTE } from "@shared/platform";
 import type React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -69,6 +70,7 @@ afterEach(() => {
     for (const node of nodes) node.remove();
   }
   for (const name of PROPERTIES) document.documentElement.style.removeProperty(name);
+  document.documentElement.removeAttribute(PLATFORM_ATTRIBUTE);
   useShellStore.setState({ cardColumnShift: 0 });
   // A newer install of the catalog's own keys: an older one would be refused.
   setInstalledKeymap({ ...DEFAULT_KEYMAP_SNAPSHOT, version: ++installs });
@@ -224,9 +226,9 @@ test("a click's key reminder for a long command wraps its words inside a narrowe
   expectInsideNarrowedBox(hint);
 });
 
-/** The keys that may follow tmux's prefix, with `panels` installed beside the preset. */
-function tmuxNextKeys(panels: readonly PanelCommand[] = []): NextKey[] {
-  const bindings = resolveBindings(presetKeymap("tmux"), panels);
+/** The keys that may follow tmux's prefix on `system`, with `panels` installed beside the preset. */
+function tmuxNextKeys(panels: readonly PanelCommand[] = [], system: KeySystem = "mac"): NextKey[] {
+  const bindings = resolveBindings(presetKeymap("tmux"), panels, system);
   const prefix = { ...TMUX_PREFIX, code: "KeyB", meta: false, alt: false, shift: false };
   const press = { ...prefix, ctrl: true, composing: false, repeat: false };
   return nextKeys(press, {}, bindings, panels);
@@ -313,20 +315,33 @@ const UNBROKEN: PanelCommand = {
   keys: [{ key: "b", ctrl: true, second: { key: "u" } }],
 };
 
-function installUnbroken(): void {
-  const panels = [UNBROKEN];
+/**
+ * A panel's command with the longest name a manifest allows, in full-width letters, and a
+ * second key holding every modifier a Ctrl desktop lets a shortcut hold. A manifest writes
+ * keys as a Mac does: on a Ctrl desktop ⌘B is the tmux prefix, Ctrl+B.
+ */
+const WIDE: PanelCommand = {
+  id: panelCommandId("umfragen", "houkoku"),
+  label:
+    "顧客満足度調査の回答結果一覧を最新の集計値で更新し担当者全員へ通知したうえで週次報告書の下書きを自動的に作成する処理です",
+  panel: "Umfragen",
+  keys: [{ key: "b", meta: true, second: { key: "F12", meta: true, alt: true, shift: true } }],
+};
+
+function install(command: PanelCommand, system: KeySystem = "mac"): void {
+  const panels = [command];
   const saved = presetKeymap("tmux");
   setInstalledKeymap({
     ...DEFAULT_KEYMAP_SNAPSHOT,
     version: ++installs,
     saved,
-    bindings: resolveBindings(saved, panels),
+    bindings: resolveBindings(saved, panels, system),
     panels,
   });
 }
 
 test("a click's key reminder breaks a panel command's unbroken name inside a narrowed box", async () => {
-  installUnbroken();
+  install(UNBROKEN);
   const overlay = draw(
     <>
       <button type="button" data-key-command={UNBROKEN.id}>
@@ -352,35 +367,50 @@ test("a click's key reminder breaks a panel command's unbroken name inside a nar
 
 // Outside request #2822, on review: with the first mate's reply showing, the strip stands
 // higher over the box and has the least room, yet a page holding one long name keeps it whole.
-test("with a reply showing, a page holding only a panel command's unbroken name keeps it, its key and More whole under the left rail", async () => {
-  installUnbroken();
-  const next = tmuxNextKeys([UNBROKEN]);
-  expect(next.map(({ id }) => id)).toContain(UNBROKEN.id);
-  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH, "The rail scrolls now.");
-  const wait = startWait(next);
-  const hint = await above(overlay, "[data-next-keys]", "words");
-  for (let shown = 0; !hint.querySelector(`[data-next-key="${UNBROKEN.id}"]`); shown++) {
-    expect(shown).toBeLessThan(next.length);
+test.each([
+  { desktop: "a Mac", platform: "darwin", system: "mac" as const, command: UNBROKEN, key: "U" },
+  {
+    desktop: "a Ctrl desktop",
+    platform: "linux",
+    system: "ctrl" as const,
+    command: WIDE,
+    key: "Ctrl+Alt+Shift+F12",
+  },
+])(
+  "with a reply showing on $desktop, a page holding one long name keeps the first key, the name, its key and More inside the strip under the left rail",
+  async ({ platform, system, command, key: drawn }) => {
+    document.documentElement.setAttribute(PLATFORM_ATTRIBUTE, platform);
+    install(command, system);
+    const next = tmuxNextKeys([command], system);
+    expect(next.map(({ id }) => id)).toContain(command.id);
+    const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH, "The rail scrolls now.");
+    const wait = startWait(next);
+    const hint = await above(overlay, "[data-next-keys]", "words");
+    for (let shown = 0; !hint.querySelector(`[data-next-key="${command.id}"]`); shown++) {
+      expect(shown).toBeLessThan(next.length);
+      await showMore(hint, wait);
+    }
+    expect(shownKeys(hint)).toEqual([command.id]);
+    expect(hint.textContent).toContain(command.label);
+    expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
+    expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(liftedRailEnd() - 0.5);
+    expectInsideNarrowedBox(hint);
+    // Every line the page paints, keys and words alike, lies inside the strip's edges, none cut
+    // by them, and each key stays whole on one line.
+    const inside = hint.getBoundingClientRect().top + hint.clientTop;
+    for (const line of paintedLines(hint)) {
+      expect(line.top).toBeGreaterThanOrEqual(inside - 0.5);
+      expect(line.bottom).toBeLessThanOrEqual(inside + hint.clientHeight + 0.5);
+    }
+    const keys = [...hint.querySelectorAll<HTMLElement>("kbd")];
+    expect(keys.map((key) => key.textContent)).toContain(drawn);
+    for (const key of keys) expect(lineTops(key)).toHaveLength(1);
+    // The page tells the main process it leaves keys out, so Tab shows the next of them.
+    expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
     await showMore(hint, wait);
-  }
-  expect(shownKeys(hint)).toEqual([UNBROKEN.id]);
-  const entry = hint.querySelector<HTMLElement>(`[data-next-key="${UNBROKEN.id}"]`);
-  const more = hint.querySelector<HTMLElement>("[data-next-keys-more]");
-  if (!entry || !more) throw new Error("The name or More is not drawn");
-  expect(entry.textContent).toContain(UNBROKEN.label);
-  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(liftedRailEnd() - 0.5);
-  expectInsideNarrowedBox(hint);
-  // Every line the name, its key and More paint lies inside the strip's edges, none cut by them.
-  const inside = hint.getBoundingClientRect().top + hint.clientTop;
-  for (const line of [...paintedLines(entry), ...paintedLines(more)]) {
-    expect(line.top).toBeGreaterThanOrEqual(inside - 0.5);
-    expect(line.bottom).toBeLessThanOrEqual(inside + hint.clientHeight + 0.5);
-  }
-  // The page tells the main process it leaves keys out, so Tab shows the next of them.
-  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
-  await showMore(hint, wait);
-  expect(shownKeys(hint)).not.toContain(UNBROKEN.id);
-});
+    expect(shownKeys(hint)).not.toContain(command.id);
+  },
+);
 
 // Outside request #2822, on review: the bound and its pages are for a narrowed box alone.
 test("over a box that is not narrowed the next keys show whole, with no More, and leave Tab alone", async () => {

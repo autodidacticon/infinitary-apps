@@ -106,11 +106,7 @@ export function KeyReminder() {
       data-in-place-reveal="fade"
     >
       <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
-        {/* Kept whole: beside a name that may break anywhere (./KeyHintBox), the row would
-            shrink a two-step key too, and break it between its steps. */}
-        <span style={{ flex: "none" }}>
-          <KeyCap>{key}</KeyCap>
-        </span>
+        <KeyCap>{key}</KeyCap>
         <span data-key-reminder-label="" style={{ color: "var(--fg-1)" }}>
           {label}
         </span>
