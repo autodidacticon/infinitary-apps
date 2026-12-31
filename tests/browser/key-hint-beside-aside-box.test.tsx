@@ -143,6 +143,13 @@ function wordsSpan(hint: HTMLElement): { left: number; right: number } {
   return { left, right };
 }
 
+/** The tops of the lines `node`'s words are painted on. */
+function lineTops(node: HTMLElement): number[] {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return [...new Set([...range.getClientRects()].map((line) => Math.round(line.top)))];
+}
+
 /** The hint and every word it paints lie inside the narrowed box's columns. */
 function expectInsideNarrowedBox(hint: HTMLElement): void {
   const box = hint.getBoundingClientRect();
@@ -292,6 +299,11 @@ test("a click's key reminder breaks a panel command's unbroken name inside a nar
   const hint = await above(overlay, "[data-key-reminder]");
   expect(hint.textContent).toContain(UNBROKEN.label);
   expectInsideNarrowedBox(hint);
+  // Only the name that cannot fit breaks: its two-step key keeps to one line.
+  const key = hint.querySelector("kbd");
+  if (!key) throw new Error("The key is not drawn");
+  expect(key.textContent).toContain(" ");
+  expect(lineTops(key)).toHaveLength(1);
 });
 
 test("the next keys break a panel command's unbroken name inside a narrowed box", async () => {

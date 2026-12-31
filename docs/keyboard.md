@@ -1292,7 +1292,7 @@ which follows the card's column and stands aside of it where the left rail needs
 `docs/renderer.md`,
 "Expanded panels beside the input"),
 and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
-A command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it.
+A command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it, and the key beside it stays on one line.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
