@@ -2367,6 +2367,10 @@ Windows runs the rule itself (`downloadWindows`, `src/core/helper/update.ts`).
 A Mac runs it as shell (`MAC_DOWNLOAD`,
 `src/core/devices/remoteDownload.ts`),
 since a Mac being added has no Infinitary yet;
+it names the Mac's own `curl`, `stat`, `shasum`, `ditto` and `codesign` by their paths,
+so a search path that finds GNU coreutils first,
+as Homebrew's `gnubin` folder does,
+changes nothing;
 its numbers are written in from `updateSource.ts`,
 and a test compares its choice with `worthMoving` over a grid of speeds and sizes.
 Each side works out GitHub's address from the one it was given (`githubTwin`), so the download order keeps its shape, and a computer on an earlier version downloads as it did.
@@ -3363,6 +3367,7 @@ A link that expires with nothing paired stops the listener.
   on a Mac,
   the real instructions with a stand-in curl and clock:
   every pairing of how the download host and GitHub can answer ends with the published file or with this Mac's copy to send,
+  a Mac whose search path finds GNU coreutils' `stat` first keeps the whole file,
   and the shell's choice agrees with `worthMoving`;
   `src/core/update/updateSource.test.ts`,
   "a paired computer's two places":
