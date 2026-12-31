@@ -699,7 +699,12 @@ A list is one Tab stop, and the arrows move through it, as lists do on a Mac.
 Every control the keyboard reaches draws the design system's `--focus-ring` on `:focus-visible`, never the browser's outline: the window's stylesheet (`design/styles.css`) and the panel stylesheet (`panelStylesheet`) carry the same rule, as the card frames' stylesheet already did.
 An input keeps its own focus style; a message textarea turns off its own shadow because its surrounding shell draws the ring.
 A pill draws its unseen radio's ring, and the Reduced motion badge, which unsets its own styles, draws the ring itself.
-What an edge would cut, a card's body, the Activity list, a Tasks row or group header and the Models heading, draws the hairline and its glow inside its own edge (`--focus-ring-inset`).
+What an edge would cut,
+a card's body,
+the Activity list,
+a Tasks row or group header,
+the Models heading and the create-your-own-panel slot at the top of the left rail,
+draws the hairline and its glow inside its own edge (`--focus-ring-inset`).
 Focus is the ring, never the open task's tint: a Tasks row whose record is open keeps its accent tint, and the ring is drawn over it.
 An icon button the keyboard rests on shows its words and key as the pointer's rest does (`useRestLabel`, `restLabel.ts`).
 
@@ -1368,6 +1373,7 @@ and its rules are in `docs/live-voice/mute-key.md`.
   `tests/e2e/keyboard-regions.spec.ts`: F6 and ⇧F6 round the window's parts from the main message, words and caret kept, and from a field inside a card's frame; the arrows, the keyboard's rest and Enter in the Tasks list, and focus, the Tab stop and the summary staying with a row whose task moves to another group; `tests/e2e/now-row-start.spec.ts`: a backlog row's Start reached by →, left by ←, pressed by Enter, with focus following the started task; Settings' tabs on the arrows, and F6 between the tabs and the section; a key of a person's own for the parts.
   `tests/e2e/card-threads.spec.ts` ("the thread collapses into its card…"): ⌘\ both ways with the reply's words and focus kept, Enter on Collapse thread and on the latest line, the collapse's key in its label and gone with it, Show or hide the card's thread from command search, and a new line opening the thread again.
   `tests/e2e/create-panel-slot.spec.ts`: F6 from the main message to the create-your-own-panel slot and Enter on it, which starts the ask in the main message with focus there and the words typed before kept.
+  `tests/browser/create-panel-slot-focus-ring.test.tsx`: the create-your-own-panel slot, reached by ⇧Tab from its Hide, drawing its whole focus ring inside the left rail's top edge.
   `tests/e2e/card-keyboard.spec.ts`: a card read with the reading keys, its body and buttons by name, a default pressed with a question unanswered going to the question, the answer sent by Enter and recorded against the offer shown, a held Enter sending no message after it; ⌘1 on the recommended choice, with the keys counting leftward from it; command search and the picture viewer giving focus back to the field and the picture inside the frame, caret and all, pictures opened by Enter and Space, a task key's summary on the keyboard's rest, Escape out of the body, and the edge's Enter; and a card script's gestures refused while focus is elsewhere, against the captain's own press on the same picture, with F6 and ⌘L leaving a script that keeps every key.
   `tests/e2e/card-questions.spec.ts` ("a card's questions are stepped through and answered by keys alone"): the footer's arrow bringing a question into view with the main message's focus kept, ⇧⌘J and ⌘J from there, Enter, a number key and Shift+Enter on the questions, the count following, Enter past the last question on the default button, and ⌘1 sending the three answers.
   `tests/browser/card-question-end-focus.test.tsx`: Enter past a card's last question in its body puts focus on the default button, and the same `questioned` end posted by the body's script leaves focus in the main message, the card's reply field or the card at rest.

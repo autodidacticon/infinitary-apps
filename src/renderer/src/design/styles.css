@@ -522,6 +522,12 @@ html[data-card-maximized] [data-prompt-notices] {
   background: var(--bg-2);
   border-style: solid;
 }
+/* The left rail clips at the slot's top edge, its bands being margins, so
+   the slot draws its ring inside its own edge (docs/keyboard.md, "Seeing
+   where focus is"). */
+[data-create-panel-slot-ask]:focus-visible {
+  box-shadow: var(--focus-ring-inset);
+}
 [data-create-panel-slot-hide] {
   position: absolute;
   top: var(--space-1);
