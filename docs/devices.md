@@ -2367,10 +2367,10 @@ Windows runs the rule itself (`downloadWindows`, `src/core/helper/update.ts`).
 A Mac runs it as shell (`MAC_DOWNLOAD`,
 `src/core/devices/remoteDownload.ts`),
 since a Mac being added has no Infinitary yet;
-it names the Mac's own `curl`, `stat`, `shasum`, `ditto` and `codesign` by their paths,
-so a search path that finds GNU coreutils first,
-as Homebrew's `gnubin` folder does,
-changes nothing;
+it reads the file's size with the Mac's own `/usr/bin/stat`,
+since GNU coreutils' `stat`,
+which a search path holding Homebrew's `gnubin` folder finds first,
+answers `-f %z` with its file system and no size;
 its numbers are written in from `updateSource.ts`,
 and a test compares its choice with `worthMoving` over a grid of speeds and sizes.
 Each side works out GitHub's address from the one it was given (`githubTwin`), so the download order keeps its shape, and a computer on an earlier version downloads as it did.
