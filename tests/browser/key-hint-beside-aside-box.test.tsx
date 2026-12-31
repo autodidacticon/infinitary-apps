@@ -7,7 +7,7 @@ import { type KeySystem, PLATFORM_ATTRIBUTE } from "@shared/platform";
 import type React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { KeyHintBox } from "../../src/renderer/src/app/KeyHintBox";
 import { KeyReminder } from "../../src/renderer/src/app/KeyReminder";
@@ -21,6 +21,7 @@ import effects from "../../src/renderer/src/design/tokens/effects.css?inline";
 import fonts from "../../src/renderer/src/design/tokens/fonts.css?inline";
 import spacing from "../../src/renderer/src/design/tokens/spacing.css?inline";
 import typography from "../../src/renderer/src/design/tokens/typography.css?inline";
+import { speakLanguage } from "../../src/shared/i18n/load";
 import { fakeBridge } from "./bridge";
 
 /**
@@ -365,6 +366,14 @@ test("a click's key reminder breaks a panel command's unbroken name inside a nar
   expect(lineTops(key)).toHaveLength(1);
 });
 
+/** Tab in wait `wait` until its strip shows command `id`, one of `total` keys. */
+async function showUntil(hint: HTMLElement, wait: number, id: string, total: number) {
+  for (let shown = 0; !hint.querySelector(`[data-next-key="${id}"]`); shown++) {
+    expect(shown).toBeLessThan(total);
+    await showMore(hint, wait);
+  }
+}
+
 // Outside request #2822, on review: with the first mate's reply showing, the strip stands
 // higher over the box and has the least room, yet a page holding one long name keeps it whole.
 test.each([
@@ -386,10 +395,7 @@ test.each([
     const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH, "The rail scrolls now.");
     const wait = startWait(next);
     const hint = await above(overlay, "[data-next-keys]", "words");
-    for (let shown = 0; !hint.querySelector(`[data-next-key="${command.id}"]`); shown++) {
-      expect(shown).toBeLessThan(next.length);
-      await showMore(hint, wait);
-    }
+    await showUntil(hint, wait, command.id, next.length);
     expect(shownKeys(hint)).toEqual([command.id]);
     expect(hint.textContent).toContain(command.label);
     expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
@@ -438,4 +444,55 @@ test("once the box stops being narrowed, a strip on a later page shows every key
   await expect.poll(() => shownKeys(hint)).toEqual(next.map(({ id }) => id));
   expect(hint.querySelector("[data-next-keys-more]")).toBeNull();
   expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, false]);
+});
+
+/**
+ * WIDE's name after a longer second key: in French, whose words for the first key and More run
+ * long, the name takes more lines than the strip holds there even with More beside the first key.
+ */
+const WIDEST: PanelCommand = {
+  ...WIDE,
+  id: panelCommandId("umfragen", "entwurf"),
+  keys: [{ key: "b", meta: true, second: { key: "-", meta: true, alt: true, shift: true } }],
+};
+
+// The captain's choice on the review of outside request #2822: where a page cannot hold a name
+// whole, its end gives way to an ellipsis, and Tab still goes straight on to the next key.
+test("with a reply showing in French on a Ctrl desktop, a name the page cannot hold ends in an ellipsis inside the strip, its key and More whole", async () => {
+  await speakLanguage("fr");
+  onTestFinished(() => speakLanguage("en"));
+  document.documentElement.setAttribute(PLATFORM_ATTRIBUTE, "linux");
+  install(WIDEST, "ctrl");
+  const next = tmuxNextKeys([WIDEST], "ctrl");
+  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH, "The rail scrolls now.");
+  const wait = startWait(next);
+  const hint = await above(overlay, "[data-next-keys]", "words");
+  await showUntil(hint, wait, WIDEST.id, next.length);
+  expect(shownKeys(hint)).toEqual([WIDEST.id]);
+  const paragraph = hint.querySelector(`[data-next-key="${WIDEST.id}"]`)?.parentElement;
+  if (!paragraph) throw new Error("The page's paragraph is not drawn");
+  // The paragraph keeps the lines the strip holds and cuts its name short at their end, where
+  // the ellipsis stands, so the strip itself cuts nothing; the words keep the whole name.
+  await expect.poll(() => hint.scrollHeight).toBeLessThanOrEqual(hint.clientHeight);
+  expect(paragraph.scrollHeight).toBeGreaterThan(paragraph.clientHeight);
+  const end = paragraph.getBoundingClientRect().bottom;
+  expect(end).toBeLessThanOrEqual(
+    hint.getBoundingClientRect().top + hint.clientTop + hint.clientHeight + 0.5,
+  );
+  for (const line of paintedLines(paragraph)) {
+    if (line.top < end) expect(line.bottom).toBeLessThanOrEqual(end + 0.5);
+  }
+  expect(hint.textContent).toContain(WIDEST.label);
+  // The first key, More and the command's whole key stand on those lines, each on one line.
+  const keys = [...hint.querySelectorAll<HTMLElement>("kbd")];
+  expect(keys.map((key) => key.textContent)).toEqual(["Ctrl+B", "Tab", "Ctrl+Alt+Shift+Minus"]);
+  for (const key of keys) {
+    expect(lineTops(key)).toHaveLength(1);
+    expect(key.getBoundingClientRect().bottom).toBeLessThanOrEqual(end + 0.5);
+  }
+  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(liftedRailEnd() - 0.5);
+  expectInsideNarrowedBox(hint);
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
+  await showMore(hint, wait);
+  expect(shownKeys(hint)).not.toContain(WIDEST.id);
 });

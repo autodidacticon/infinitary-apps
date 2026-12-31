@@ -13,7 +13,7 @@ It takes no pointer: a click passes through it to what is underneath.
 **What it reads.**
 First the pressed key in one lit `KeyCap` (an `--accent-dim` fill and an `--accent` border, the strip's only accent), then "then" at `--text-sm` / `--fg-3`.
 Then one entry per next key, in the catalog's order and then the panels': its key in a `KeyCap` and the command's words at `--text-sm` / `--fg-2`, wrapping onto more lines when they do not fit, `--space-2` by `--space-4` apart; over a narrowed box a name with no break of its own breaks inside the strip rather than leave it.
-While keys wait behind Tab, the entries end with `Tab` in a `KeyCap` (⇥ on a Mac) and "More keys" at `--text-sm` / `--fg-3`; a page with room for only one key runs its keys and words as one paragraph, each line filled to the strip's width, and draws More beside the pressed key only where even that paragraph does not fit.
+While keys wait behind Tab, the entries end with `Tab` in a `KeyCap` (⇥ on a Mac) and "More keys" at `--text-sm` / `--fg-3`; a page with room for only one key runs its keys and words as one paragraph, each line filled to the strip's width, and draws More beside the pressed key only where even that paragraph does not fit; there the paragraph keeps the lines the strip holds and ends the name in an ellipsis, never cutting a line or a key.
 Every `KeyCap` in the strip stays whole on one line.
 A two-key shortcut whose first key holds ⌘ reads that way (`⌘K` then `S`); a plain first key reads as itself (`G` then `T`), and an arrow as its glyph.
 Last, at the strip's end, one hint at `--text-xs` / `--fg-3`: "Esc cancels another key acts as usual"; a page above the box with room for only one key leaves it out rather than cut it.

@@ -1308,7 +1308,8 @@ and the keys that do not fit wait behind Tab, which the list names last, as More
 once the box is no longer narrowed, the list shows whole again and Tab moves focus as usual.
 A page there with room for only one key leaves out the closing line that names Esc and runs as one paragraph, each line filled to the box's width,
 which keeps a panel's longest name whole beside a long key such as Ctrl+Alt+Shift+F12 even where the first mate's reply leaves the hint the least room;
-where even that paragraph does not fit, More moves beside the first key, so Tab stays in sight and only the name's end is cut.
+where even that paragraph does not fit, More moves beside the first key, so Tab stays in sight,
+and the paragraph keeps the lines the box holds, its name ending in an ellipsis; command search lists the name whole.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
 and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,
@@ -1318,6 +1319,7 @@ a panel command's name with no break of its own included,
 the next keys after tmux's prefix under a rail lifted over that box,
 Tab showing each of them,
 a page of one long name whole beside the first mate's reply,
+a name too long even for that page ending in an ellipsis with its key and More whole,
 and the whole list over a box that is not narrowed or no longer is.
 
 ### The key reminder

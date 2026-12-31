@@ -48,7 +48,8 @@ export function NextKeysHint() {
  * How a page above a narrowed box packs a key that does not fit as rows:
  * `rows` as every page, `lines` as one paragraph in the same order, each line
  * filled from the drawn widths, and `more-first` with More beside the first
- * key, so Tab stays in sight where even that paragraph does not fit.
+ * key, so Tab stays in sight where even that paragraph does not fit; there the
+ * paragraph keeps the lines the box holds and its name ends in an ellipsis.
  */
 type Packing = "rows" | "lines" | "more-first";
 const TIGHTER: Record<Packing, Packing | null> = {
@@ -77,6 +78,8 @@ function NextKeysPage({
   const [start, setStart] = useState(0);
   const [fit, setFit] = useState<number | null>(null);
   const [packing, setPacking] = useState<Packing>("rows");
+  const [kept, setKept] = useState<number | null>(null);
+  const paragraph = useRef<HTMLSpanElement>(null);
   const shown = next.slice(start, fit === null ? undefined : start + fit);
   const hidden = shown.length < next.length;
   const told = useRef<boolean | null>(null);
@@ -84,8 +87,9 @@ function NextKeysPage({
   // Before paint, while capped and until the keys fit: keep those whose row ends inside the
   // box, one less for the More keys entry the cut brings, and measure again. A page with room
   // for one key alone, such as a name wrapped over lines, leaves out the Esc line and packs
-  // tighter at each measure. Only the page as it stays tells the main process whether Tab has
-  // keys to show: a measuring draw in between would hand Tab over and back.
+  // tighter at each measure, then keeps the lines that end inside the box. Only the page as it
+  // stays tells the main process whether Tab has keys to show: a measuring draw in between
+  // would hand Tab over and back.
   useLayoutEffect(() => {
     const el = box.current;
     if (capped && el && el.scrollHeight > el.clientHeight) {
@@ -98,6 +102,12 @@ function NextKeysPage({
       const tighter = TIGHTER[packing];
       if (tighter) {
         setPacking(tighter);
+        return;
+      }
+      const lines = paragraph.current;
+      const fewer = kept !== null ? kept - 1 : lines ? linesInside(lines, el) : 0;
+      if (fewer >= 1) {
+        setKept(fewer);
         return;
       }
     }
@@ -114,6 +124,7 @@ function NextKeysPage({
         setStart(after >= next.length ? 0 : after);
         setFit(null);
         setPacking("rows");
+        setKept(null);
       }),
     [wait, start, shown.length, next.length],
   );
@@ -149,7 +160,22 @@ function NextKeysPage({
       {packing !== "more-first" && more}
     </>
   );
-  if (lines) return <span style={{ flex: "1 1 100%" }}>{keys}</span>;
+  if (lines) {
+    const clamped: React.CSSProperties =
+      kept === null
+        ? {}
+        : {
+            display: "-webkit-box",
+            WebkitBoxOrient: "vertical",
+            WebkitLineClamp: kept,
+            overflow: "hidden",
+          };
+    return (
+      <span ref={paragraph} style={{ flex: "1 1 100%", ...clamped }}>
+        {keys}
+      </span>
+    );
+  }
   return (
     <>
       {keys}
@@ -158,6 +184,21 @@ function NextKeysPage({
       </span>
     </>
   );
+}
+
+/** How many of `paragraph`'s lines end inside `box`, whose overflow it hides. */
+function linesInside(paragraph: HTMLElement, box: HTMLElement): number {
+  const end = box.getBoundingClientRect().top + box.clientTop + box.clientHeight;
+  const range = document.createRange();
+  range.selectNodeContents(paragraph);
+  // A key cap's words sit higher than the words beside them: a line spans every box overlapping it.
+  const lines: { bottom: number }[] = [];
+  for (const rect of [...range.getClientRects()].sort((a, b) => a.top - b.top)) {
+    const line = lines.at(-1);
+    if (line && rect.top < line.bottom - 0.5) line.bottom = Math.max(line.bottom, rect.bottom);
+    else lines.push({ bottom: rect.bottom });
+  }
+  return lines.filter((line) => line.bottom <= end + 0.5).length;
 }
 
 /**
