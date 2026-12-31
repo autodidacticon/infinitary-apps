@@ -164,33 +164,40 @@ export const PROMPT_NARROWED = "--prompt-narrowed";
 /** Published while the narrowed input stands aside from where it is centred, in px. */
 export const PROMPT_SHIFTED = "--prompt-shifted";
 
+/** How the input is drawn instead of at its usual width and place, in px. */
+type Narrowing = { width: number; shift: number };
+
 /**
  * How wide the input is drawn, and how far aside, to stand clear of the
  * headers at another rail's foot, so that the rail that scrolls instead of
  * folding keeps a usable room above it (outside request #2822): one header
  * and the four-row minimum. Standing on a tall stack of them, beside that
  * rail, would lift the input so far that the rail's room above it shrinks to
- * nothing. It narrows only when the headers lift it higher than the window
- * and its notices already put it, since only then does clearing them give
- * the rail room. Centred, the input narrows on both sides, to end at the edge
- * of each rail it stood on. Where that would take it below its narrowest
+ * nothing. Centred, the input narrows on both sides, to end where each rail
+ * it stood on draws its headers. Where that would take it below its narrowest
  * width, it keeps that width and stands aside only as far as it must to end
- * at those edges, over the rail that scrolls, which ends above it; where even
- * that leaves no room inside the window's margin, it keeps its usual width.
+ * there, over the rail that scrolls, which ends above it; where even that
+ * leaves no room inside the window's margin, it keeps its usual width.
  *
- * Read with the input and its notices at their usual width and place
- * (`usual` and `notices`, in px), from the rails' boxes, the box the input is
- * placed in (`frame`) and the headers the room ladder leaves at each rail's
- * foot, none of which narrowing changes, so the answer cannot undo itself.
- * While a card is up the headers step aside and nothing narrows.
+ * Its notices take its width and can wrap taller, so `noticesAt` lays the
+ * input out at its usual width and place (no narrowing) or at a candidate
+ * and gives their height there, in px. A candidate is kept only when the
+ * floor its own notices leave it gives the rail more room than standing on
+ * the headers at the usual width did; otherwise narrowing gains nothing.
+ *
+ * Read with the input at its usual width and place (`usual`), from the
+ * rails' boxes, the box the input is placed in (`frame`) and the headers the
+ * room ladder leaves at each rail's foot, none of which narrowing changes,
+ * so the answer cannot undo itself. While a card is up the headers step
+ * aside and nothing narrows.
  */
 function narrowedWidth(
   usual: Pick<Edges, "left" | "right">,
-  notices: number,
   rails: readonly HTMLElement[],
   frame: Pick<Edges, "left" | "right">,
   cardUp: boolean,
-): { width: number; shift: number } | undefined {
+  noticesAt: (narrowing?: Narrowing) => number,
+): Narrowing | undefined {
   const scrolling = rails.find((rail) => rail.getAttribute("data-rail") === SCROLLING_RAIL);
   if (
     cardUp ||
@@ -205,42 +212,54 @@ function narrowedWidth(
   );
   if (under.length === 0) return undefined;
   const stacked = Math.max(...under.map((rail) => Number(rail.getAttribute(FOOT_COUNT))));
-  const base = `max(var(--prompt-floor-window), calc(${notices}px + var(--space-2)))`;
-  const gains = withProbe((px) => {
-    const room = liftedRoom(scrolling, stacked, px, base);
-    return (
-      room < px("calc(var(--rail-header-height) + var(--rail-body-min-height))") &&
-      liftedRoom(scrolling, 0, px, base) - room > ROUNDING
-    );
-  });
-  if (!gains) return undefined;
+  const floorUnder = (notices: number) =>
+    `max(var(--prompt-floor-window), calc(${notices}px + var(--space-2)))`;
+  const asBuilt = floorUnder(noticesAt());
+  const room = withProbe((px) => liftedRoom(scrolling, stacked, px, asBuilt));
+  const usable = withProbe((px) =>
+    px("calc(var(--rail-header-height) + var(--rail-body-min-height))"),
+  );
+  if (room >= usable) return undefined;
   const centre = (usual.left + usual.right) / 2;
-  const boxes = under.map((rail) => rail.getBoundingClientRect());
-  const right = boxes.filter((box) => box.left >= centre);
-  const left = boxes.filter((box) => box.left < centre);
+  const columns = under.map(headerColumns);
+  const right = columns.filter((box) => box.left >= centre);
+  const left = columns.filter((box) => box.left < centre);
   const half = Math.min(
     ...right.map((box) => box.left - centre),
     ...left.map((box) => centre - box.right),
   );
-  if (2 * half >= PROMPT_MIN_WIDTH) return { width: 2 * half, shift: 0 };
-  const margin = withProbe((px) => px("var(--space-4)"));
-  const from = Math.max(frame.left + margin, ...left.map((box) => box.right));
-  const to = Math.min(frame.right - margin, ...right.map((box) => box.left));
-  if (to - from < PROMPT_MIN_WIDTH) return undefined;
-  const middle = Math.min(Math.max(centre, from + PROMPT_MIN_WIDTH / 2), to - PROMPT_MIN_WIDTH / 2);
-  return { width: PROMPT_MIN_WIDTH, shift: middle - centre };
+  let candidate: Narrowing;
+  if (2 * half >= PROMPT_MIN_WIDTH) candidate = { width: 2 * half, shift: 0 };
+  else {
+    const margin = withProbe((px) => px("var(--space-4)"));
+    const from = Math.max(frame.left + margin, ...left.map((box) => box.right));
+    const to = Math.min(frame.right - margin, ...right.map((box) => box.left));
+    if (to - from < PROMPT_MIN_WIDTH) return undefined;
+    const middle = Math.min(
+      Math.max(centre, from + PROMPT_MIN_WIDTH / 2),
+      to - PROMPT_MIN_WIDTH / 2,
+    );
+    candidate = { width: PROMPT_MIN_WIDTH, shift: middle - centre };
+  }
+  const drawn = floorUnder(noticesAt(candidate));
+  const gained = withProbe((px) => liftedRoom(scrolling, 0, px, drawn)) - room;
+  return gained > ROUNDING ? candidate : undefined;
 }
 
-/**
- * Whether `input` is drawn over the headers on `rail`: the rail inside its
- * padding, without the air a lift keeps.
- */
-function overHeaders(input: Pick<Edges, "left" | "right">, rail: HTMLElement): boolean {
+/** Where `rail` draws its headers: inside its padding, without the air a lift keeps. */
+function headerColumns(rail: HTMLElement): Pick<Edges, "left" | "right"> {
   const box = rail.getBoundingClientRect();
   const style = getComputedStyle(rail);
-  const left = Math.max(input.left, box.left + (Number.parseFloat(style.paddingLeft) || 0));
-  const right = Math.min(input.right, box.right - (Number.parseFloat(style.paddingRight) || 0));
-  return right - left > ROUNDING;
+  return {
+    left: box.left + (Number.parseFloat(style.paddingLeft) || 0),
+    right: box.right - (Number.parseFloat(style.paddingRight) || 0),
+  };
+}
+
+/** Whether `input` is drawn over the headers on `rail` (`headerColumns`). */
+function overHeaders(input: Pick<Edges, "left" | "right">, rail: HTMLElement): boolean {
+  const columns = headerColumns(rail);
+  return Math.min(input.right, columns.right) - Math.max(input.left, columns.left) > ROUNDING;
 }
 
 /**
@@ -348,27 +367,27 @@ export function usePromptFoot(
       const noticesHeight = () =>
         notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       const cardUp = root.hasAttribute("data-card-stack-open");
-      // The narrowing is judged with the input and its notices at their
-      // usual width and place, laid out here and read before anything is
-      // drawn; only the root's style changes, which none of the window's
-      // observers watch.
-      root.style.removeProperty(PROMPT_NARROWED);
-      root.style.removeProperty(PROMPT_SHIFTED);
+      // The narrowing is judged with the input and its notices laid out at
+      // their usual width and place, then at its candidate, each read before
+      // anything is drawn; only the root's style changes, which none of the
+      // window's observers watch.
+      const narrowTo = (narrowing?: Narrowing) => {
+        if (narrowing) root.style.setProperty(PROMPT_NARROWED, `${narrowing.width}px`);
+        else root.style.removeProperty(PROMPT_NARROWED);
+        if (narrowing?.shift) root.style.setProperty(PROMPT_SHIFTED, `${narrowing.shift}px`);
+        else root.style.removeProperty(PROMPT_SHIFTED);
+      };
+      narrowTo();
       const frame = dock.offsetParent?.getBoundingClientRect() ?? {
         left: 0,
         right: window.innerWidth,
       };
-      const narrowed = narrowedWidth(
-        dock.getBoundingClientRect(),
-        noticesHeight(),
-        rails,
-        frame,
-        cardUp,
+      narrowTo(
+        narrowedWidth(dock.getBoundingClientRect(), rails, frame, cardUp, (narrowing) => {
+          narrowTo(narrowing);
+          return noticesHeight();
+        }),
       );
-      if (narrowed !== undefined) {
-        root.style.setProperty(PROMPT_NARROWED, `${narrowed.width}px`);
-        if (narrowed.shift !== 0) root.style.setProperty(PROMPT_SHIFTED, `${narrowed.shift}px`);
-      }
       root.style.setProperty("--prompt-notices", `${noticesHeight()}px`);
       const input = dock.getBoundingClientRect();
       const wanted = new Set(
