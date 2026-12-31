@@ -1,6 +1,6 @@
 import type React from "react";
 import { type Ref, useEffect, useLayoutEffect, useState } from "react";
-import { promptAside } from "./promptFoot";
+import { PROMPT_NARROWED, promptAside } from "./promptFoot";
 import { useShellStore } from "./store";
 
 /** The least room under the message box a hint stands in: its own height, and air to the box and the window's edge. */
@@ -114,6 +114,10 @@ export function KeyHintBox({
           left: `calc(var(--space-4) + 2 * max(0px, ${promptAside(cardShift)}))`,
           right: `calc(var(--space-4) + 2 * max(0px, -1 * ${promptAside(cardShift)}))`,
           width: "fit-content",
+          // While the box is narrowed to clear a rail's headers, no wider than it, so
+          // the hint clears them too; it wraps to a second row instead. Otherwise the
+          // insets alone bound it: 100% of the window is never the tighter bound.
+          maxWidth: `var(${PROMPT_NARROWED}, 100%)`,
           marginInline: "auto",
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
           boxSizing: "border-box",
