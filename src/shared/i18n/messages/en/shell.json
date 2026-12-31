@@ -123,6 +123,7 @@
   "shellMainMessageRecording": "A recording is running",
   "shellNextKeysHint": "Esc cancels\u2003another key acts as usual",
   "shellNextKeysLabel": "Next keys",
+  "shellNextKeysMore": "More keys",
   "shellNextKeysThen": "then",
   "shellProjectAll": "All projects",
   "shellProjectCloseRow": "Close the project row",

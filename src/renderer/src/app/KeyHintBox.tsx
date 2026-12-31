@@ -1,6 +1,7 @@
 import type React from "react";
 import { type Ref, useEffect, useLayoutEffect, useState } from "react";
 import { PROMPT_NARROWED, promptAside } from "./promptFoot";
+import { LAST_TURN_LANE } from "./promptGeometry";
 import { useShellStore } from "./store";
 
 /** The least room under the message box a hint stands in: its own height, and air to the box and the window's edge. */
@@ -12,7 +13,7 @@ const ROOM_BELOW_PX = 64;
  * mate's reply shows there, in the line of the captain's own words over it
  * (`words`).
  */
-type HintPlace = "bottom" | "line" | "words";
+export type HintPlace = "bottom" | "line" | "words";
 
 /** From the message box's top edge to the row, centred on the line it stands in for (./promptGeometry). */
 const ABOVE_BOX_PX = { line: 7, words: 29 } as const;
@@ -79,18 +80,23 @@ function useHintPlace(): HintPlace {
  * docs/keyboard.md, "Where a hint stands"): at the bottom of the window where
  * it is clear of the message box, and otherwise one 28 px row above the box,
  * as wide as its words. It takes no pointer. `wide` spans the window at the
- * bottom, as the list of next keys does.
+ * bottom, as the list of next keys does. `bounded` keeps it, above the box,
+ * within the last turn's lane, where a rail lifted over the box ends
+ * (design/styles.css), and clips what does not fit there; `children` may
+ * read the place to fit its words to it.
  */
 export function KeyHintBox({
   wide = false,
+  bounded = false,
   boxRef,
   children,
   ...attributes
 }: {
   wide?: boolean;
+  bounded?: boolean;
   boxRef?: Ref<HTMLDivElement>;
-  children: React.ReactNode;
-} & Omit<React.HTMLAttributes<HTMLDivElement>, "style"> &
+  children: React.ReactNode | ((place: HintPlace) => React.ReactNode);
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "style" | "children"> &
   Record<`data-${string}`, string>) {
   const place = useHintPlace();
   const cardShift = useShellStore((s) => s.cardColumnShift);
@@ -125,6 +131,10 @@ export function KeyHintBox({
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
           boxSizing: "border-box",
           minHeight: 28,
+          ...(bounded && {
+            maxHeight: `calc(${LAST_TURN_LANE}px + var(--space-4) - ${ABOVE_BOX_PX[place]}px)`,
+            overflow: "hidden",
+          }),
           padding: "0 var(--space-3)",
           alignItems: "center",
         };
@@ -148,7 +158,7 @@ export function KeyHintBox({
         fontSize: "var(--text-sm)",
       }}
     >
-      {children}
+      {typeof children === "function" ? children(place) : children}
     </div>
   );
 }

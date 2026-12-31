@@ -107,7 +107,9 @@ export function KeyReminder() {
     >
       <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
         <KeyCap>{key}</KeyCap>
-        <span data-key-reminder-label="" style={{ color: "var(--fg-1)" }}>
+        {/* `anywhere`, unlike `break-word`, lets the part shrink to the box, so a name
+            with no break of its own breaks inside the box rather than leave it. */}
+        <span data-key-reminder-label="" style={{ color: "var(--fg-1)", overflowWrap: "anywhere" }}>
           {label}
         </span>
         {notTyping && (

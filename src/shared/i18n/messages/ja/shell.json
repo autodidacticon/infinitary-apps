@@ -121,6 +121,7 @@
   "shellMainMessageRecording": "録音中です",
   "shellNextKeysHint": "Esc で取り消し\u2003他のキーは通常どおり動作",
   "shellNextKeysLabel": "次のキー",
+  "shellNextKeysMore": "続きのキー",
   "shellNextKeysThen": "続けて",
   "shellProjectAll": "すべてのプロジェクト",
   "shellProjectCloseRow": "プロジェクトの列を閉じる",

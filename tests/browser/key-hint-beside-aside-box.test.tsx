@@ -1,12 +1,12 @@
 import * as m from "@shared/i18n/messages.generated";
-import { nextKeys } from "@shared/keyboard";
-import { presetKeymap, resolveBindings } from "@shared/keymap";
+import { type NextKey, nextKeys, type PanelCommand, panelCommandId } from "@shared/keyboard";
+import { DEFAULT_KEYMAP_SNAPSHOT, presetKeymap, resolveBindings } from "@shared/keymap";
 import { TMUX_PREFIX } from "@shared/keyPresets";
 import { DEFAULT_KEY_REMINDERS } from "@shared/keyReminders";
 import type React from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { KeyHintBox } from "../../src/renderer/src/app/KeyHintBox";
 import { KeyReminder } from "../../src/renderer/src/app/KeyReminder";
@@ -14,7 +14,12 @@ import { NextKeysHint } from "../../src/renderer/src/app/NextKeysHint";
 import { PROMPT_NARROWED, PROMPT_SHIFTED } from "../../src/renderer/src/app/promptFoot";
 import { PROMPT_MIN_WIDTH } from "../../src/renderer/src/app/promptGeometry";
 import { useShellStore } from "../../src/renderer/src/app/store";
+import { setInstalledKeymap } from "../../src/renderer/src/design/core/installedKeys";
 import styles from "../../src/renderer/src/design/styles.css?inline";
+import effects from "../../src/renderer/src/design/tokens/effects.css?inline";
+import fonts from "../../src/renderer/src/design/tokens/fonts.css?inline";
+import spacing from "../../src/renderer/src/design/tokens/spacing.css?inline";
+import typography from "../../src/renderer/src/design/tokens/typography.css?inline";
 import { fakeBridge } from "./bridge";
 
 /**
@@ -24,7 +29,8 @@ import { fakeBridge } from "./bridge";
  * right rail's headers and stand aside of the card's column (docs/renderer.md,
  * "Expanded panels beside the input"). The hint centres on it there too, no
  * wider than it, its words wrapping inside it, where the window's middle and
- * its words' width would put it over those headers.
+ * its words' width would put it over those headers, and the next keys keep
+ * under the left rail lifted over that box, the rest a Tab away.
  */
 
 /** The page a 1100 × 640 window leaves at 150% Size, in px. */
@@ -41,10 +47,20 @@ const PROPERTIES = [
   PROMPT_NARROWED,
 ];
 
-const bridge = fakeBridge({ "inf:keyboard:reminders": DEFAULT_KEY_REMINDERS });
-beforeAll(() => {
-  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+const bridge = fakeBridge({
+  "inf:keyboard:reminders": DEFAULT_KEY_REMINDERS,
+  "inf:keyboard:next-hidden": { ok: true },
 });
+const tokens = document.createElement("style");
+beforeAll(async () => {
+  Object.defineProperty(window, "infinitary", { configurable: true, value: bridge.api });
+  tokens.textContent = [fonts, spacing, typography, effects].join("\n");
+  document.head.append(tokens);
+  // Every face a hint draws in, loaded before any hint measures its words.
+  const faces = ['12.5px "Space Grotesk"', '11px "Space Grotesk"', '500 12.5px "JetBrains Mono"'];
+  await Promise.all(faces.map((face) => document.fonts.load(face, "Aäü ⌃B")));
+});
+afterAll(() => tokens.remove());
 
 const drawn: { root: Root; nodes: HTMLElement[] }[] = [];
 afterEach(() => {
@@ -54,7 +70,10 @@ afterEach(() => {
   }
   for (const name of PROPERTIES) document.documentElement.style.removeProperty(name);
   useShellStore.setState({ cardColumnShift: 0 });
+  // A newer install of the catalog's own keys: an older one would be refused.
+  setInstalledKeymap({ ...DEFAULT_KEYMAP_SNAPSHOT, version: ++installs });
 });
+let installs = 0;
 
 /** The key reminder's words for the sound button, as it showed in that window. */
 const REMINDER = `${m.commandAmbientToggle()} ${m.shellKeyReminderHint()}`;
@@ -172,13 +191,122 @@ test("a click's key reminder for a long command wraps its words inside a narrowe
   expectInsideNarrowedBox(hint);
 });
 
-test("the next keys after tmux's prefix wrap their words inside a narrowed box", async () => {
-  const bindings = resolveBindings(presetKeymap("tmux"));
+/** The keys that may follow tmux's prefix, with `panels` installed beside the preset. */
+function tmuxNextKeys(panels: readonly PanelCommand[] = []): NextKey[] {
+  const bindings = resolveBindings(presetKeymap("tmux"), panels);
   const prefix = { ...TMUX_PREFIX, code: "KeyB", meta: false, alt: false, shift: false };
-  const next = nextKeys({ ...prefix, ctrl: true, composing: false }, {}, bindings);
+  const press = { ...prefix, ctrl: true, composing: false, repeat: false };
+  return nextKeys(press, {}, bindings, panels);
+}
+
+test("the next keys after tmux's prefix wrap their words inside a narrowed box", async () => {
+  const next = tmuxNextKeys();
   expect(next.length).toBeGreaterThan(1);
   const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
   bridge.push("inf:keyboard:next", { next });
   const hint = await above(overlay, "[data-next-keys]");
+  expectInsideNarrowedBox(hint);
+});
+
+/** Where a left rail lifted over the box ends in that page, by the stylesheet's own rule. */
+function liftedRailEnd(): number {
+  const rail = document.createElement("div");
+  rail.setAttribute("data-rail", "left");
+  rail.setAttribute("data-rail-lifted", "");
+  // A rail with no panel shown keeps no bands at all.
+  const panel = document.createElement("section");
+  panel.setAttribute("data-side-panel", "");
+  rail.append(panel);
+  document.body.append(rail);
+  const end = PAGE.height - Number.parseFloat(getComputedStyle(rail).marginBottom);
+  rail.remove();
+  return end;
+}
+
+const shownKeys = (hint: HTMLElement) =>
+  [...hint.querySelectorAll("[data-next-key]")].map((key) => key.getAttribute("data-next-key"));
+
+// The captain's choice on the review of outside request #2822: the narrowed list
+// keeps to the room above the box, and every key stays reachable by the keyboard.
+test("the next keys after tmux's prefix stay under a left rail lifted over a narrowed box, Tab showing the rest", async () => {
+  const next = tmuxNextKeys();
+  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
+  bridge.push("inf:keyboard:next", { next });
+  const hint = await above(overlay, "[data-next-keys]");
+  const railEnd = liftedRailEnd();
+  const pages: (string | null)[][] = [];
+  for (let page = shownKeys(hint); pages.length <= next.length; page = shownKeys(hint)) {
+    expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(railEnd - 0.5);
+    expect(hint.scrollHeight).toBeLessThanOrEqual(hint.clientHeight);
+    expectInsideNarrowedBox(hint);
+    expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
+    pages.push(page);
+    if (pages.flat().length >= next.length) break;
+    bridge.push("inf:keyboard:next-more", {});
+    await expect.poll(() => shownKeys(hint)[0]).not.toBe(page[0]);
+  }
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages.flat()).toEqual(next.map(({ id }) => id));
+  // The main process takes Tab for them only while the strip says it leaves keys out.
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([true]);
+  // After the last page, the first again.
+  bridge.push("inf:keyboard:next-more", {});
+  await expect.poll(() => shownKeys(hint)).toEqual(pages[0]);
+});
+
+/** A panel's command whose name, within the 60 letters a manifest allows, has no break of its own. */
+const UNBROKEN: PanelCommand = {
+  id: panelCommandId("umfragen", "aktualisieren"),
+  label: "Kundenzufriedenheitsumfrageergebnisübersichtsaktualisierung",
+  panel: "Umfragen",
+  keys: [{ key: "b", ctrl: true, second: { key: "u" } }],
+};
+
+function installUnbroken(): void {
+  const panels = [UNBROKEN];
+  const saved = presetKeymap("tmux");
+  setInstalledKeymap({
+    ...DEFAULT_KEYMAP_SNAPSHOT,
+    version: ++installs,
+    saved,
+    bindings: resolveBindings(saved, panels),
+    panels,
+  });
+}
+
+test("a click's key reminder breaks a panel command's unbroken name inside a narrowed box", async () => {
+  installUnbroken();
+  const overlay = draw(
+    <>
+      <button type="button" data-key-command={UNBROKEN.id}>
+        {UNBROKEN.label}
+      </button>
+      <KeyReminder />
+    </>,
+    0,
+    PROMPT_MIN_WIDTH,
+  );
+  const control = overlay.querySelector("button");
+  if (!control) throw new Error("The control is not drawn");
+  await userEvent.click(control);
+  const hint = await above(overlay, "[data-key-reminder]");
+  expect(hint.textContent).toContain(UNBROKEN.label);
+  expectInsideNarrowedBox(hint);
+});
+
+test("the next keys break a panel command's unbroken name inside a narrowed box", async () => {
+  installUnbroken();
+  const next = tmuxNextKeys([UNBROKEN]);
+  expect(next.map(({ id }) => id)).toContain(UNBROKEN.id);
+  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
+  bridge.push("inf:keyboard:next", { next });
+  const hint = await above(overlay, "[data-next-keys]");
+  for (let shown = 0; !hint.querySelector(`[data-next-key="${UNBROKEN.id}"]`); shown++) {
+    expect(shown).toBeLessThan(next.length);
+    const page = shownKeys(hint);
+    bridge.push("inf:keyboard:next-more", {});
+    await expect.poll(() => shownKeys(hint)[0]).not.toBe(page[0]);
+  }
+  expect(hint.textContent).toContain(UNBROKEN.label);
   expectInsideNarrowedBox(hint);
 });

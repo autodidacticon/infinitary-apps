@@ -162,6 +162,11 @@ const MODIFIER_KEYS = new Set([
   "OS",
 ]);
 
+/** The key that shows the next keys a hint has no room for (docs/keyboard.md, "Two-key shortcuts"). */
+function isMoreKeysPress(press: KeyPress): boolean {
+  return press.key === "Tab" && !press.meta && !press.ctrl && !press.alt && !press.shift;
+}
+
 /** The installed keys of one place: the not-typing keys, or the anywhere ones. */
 function inPlace(installed: Bindings, notTyping: boolean): Bindings {
   return {
@@ -203,6 +208,14 @@ const offers = new WeakMap<WebContents, (press: KeyPress, frame?: string) => voi
 /** The trusted shell forwards only its own unused key or one from the focused frame. */
 export function offerWindowKey(contents: WebContents, press: KeyPress, frame?: string): void {
   offers.get(contents)?.(press, frame);
+}
+
+/** Each window's wait for a second key, told by its trusted page whether the hint leaves keys out. */
+const hiddenNextKeys = new WeakMap<WebContents, (hidden: boolean) => void>();
+
+/** The trusted shell says whether its next-keys hint leaves keys out for want of room. */
+export function nextKeysHidden(contents: WebContents, hidden: boolean): void {
+  hiddenNextKeys.get(contents)?.(hidden);
 }
 
 /**
@@ -365,9 +378,14 @@ export function followWindowCommands(
     notTyping: boolean;
     /** The frame that held focus at the first key: a not-typing wait ends once focus moves. */
     frame: WebContents["focusedFrame"];
+    /** The page's hint leaves keys out for want of room, so Tab shows them. */
+    hidden: boolean;
   } | null = null;
   const tellNext = (next: NextKey[] | null) => {
     if (!contents.isDestroyed()) contents.send("inf:keyboard:next", { next });
+  };
+  const tellMore = () => {
+    if (!contents.isDestroyed()) contents.send("inf:keyboard:next-more", {});
   };
   const stopWaiting = () => {
     if (!waiting) return;
@@ -407,6 +425,9 @@ export function followWindowCommands(
     recording = false;
     stopWaiting();
   };
+  hiddenNextKeys.set(contents, (hidden) => {
+    if (waiting) waiting.hidden = hidden;
+  });
   recorders.set(contents, (on) => {
     witnessed = [];
     sends = [];
@@ -472,7 +493,7 @@ export function followWindowCommands(
     }
     if (!press.repeat && startsTwoKeys(press, context, bindings, panels)) {
       take(event);
-      waiting = { first: press, notTyping, frame: contents.focusedFrame };
+      waiting = { first: press, notTyping, frame: contents.focusedFrame, hidden: false };
       tellNext(nextKeys(press, context, bindings, panels));
     }
   };
@@ -481,13 +502,21 @@ export function followWindowCommands(
    * A key pressed while the window waits for a second key, heard here before
    * the page in either place: true when the wait used it, false when the key
    * goes on as it would have with no wait. Only a key the hint lists runs a
-   * pair; a not-typing wait ends once focus moved to another document.
+   * pair; a not-typing wait ends once focus moved to another document. While
+   * the hint leaves keys out, Tab shows the next of them and the wait goes on.
    */
   const second = (event: { preventDefault: () => void }, press: KeyPress): boolean => {
     if (!waiting || MODIFIER_KEYS.has(press.key)) return false;
-    const { first, notTyping, frame } = waiting;
+    const { first, notTyping, frame, hidden } = waiting;
     if (press.repeat && press.key === first.key) {
       take(event);
+      return true;
+    }
+    const inPlaceStill = !notTyping || contents.focusedFrame === frame;
+    // Tab keeps its own job, so no pair ends on it (shared/keymap.ts).
+    if (hidden && inPlaceStill && !press.composing && isMoreKeysPress(press)) {
+      take(event);
+      if (!press.repeat) tellMore();
       return true;
     }
     stopWaiting();
@@ -496,7 +525,7 @@ export function followWindowCommands(
       take(event);
       return true;
     }
-    if (notTyping && contents.focusedFrame !== frame) return false;
+    if (!inPlaceStill) return false;
     const bindings = inPlace(keys.bindings(), notTyping);
     const context = { notTyping };
     const id = secondKeyCommand(first, press, context, bindings);

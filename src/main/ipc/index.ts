@@ -48,6 +48,7 @@ import type { FileViews } from "../frames/fileViews";
 import type { FrameMountRegistry } from "../frames/frameMounts";
 import {
   focusedFrameName,
+  nextKeysHidden,
   offerWindowKey,
   pressMoveKey,
   recordWindowKeys,
@@ -387,6 +388,10 @@ export function registerIpc(options: IpcOptions): void {
   }));
   handleInvoke("inf:keyboard:letter-ran", rendererSource, () => {
     keyReminders.letterCommandRan();
+    return { ok: true as const };
+  });
+  handleInvoke("inf:keyboard:next-hidden", rendererSource, (event, hidden) => {
+    nextKeysHidden(event.sender, hidden);
     return { ok: true as const };
   });
   handleInvoke("inf:keyboard:record", rendererSource, (event, recording) => {

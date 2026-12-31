@@ -127,6 +127,7 @@
   "shellMainMessageRecording": "Идёт запись",
   "shellNextKeysHint": "Esc — отмена\u2003другие клавиши работают как обычно",
   "shellNextKeysLabel": "Следующие клавиши",
+  "shellNextKeysMore": "Ещё клавиши",
   "shellNextKeysThen": "затем",
   "shellProjectAll": "Все проекты",
   "shellProjectCloseRow": "Закрыть строку проектов",

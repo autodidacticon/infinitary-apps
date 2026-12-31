@@ -338,6 +338,8 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       onReminders: (listener) => subscribe("inf:keyboard:reminders", listener),
       setReminders: (on) => invoke("inf:keyboard:reminders:set", on),
       onNext: (listener) => subscribe("inf:keyboard:next", ({ next }) => listener(next)),
+      nextHidden: (hidden) => invoke("inf:keyboard:next-hidden", hidden),
+      onNextMore: (listener) => subscribe("inf:keyboard:next-more", () => listener()),
     },
     cardOverlay: {
       settings: () => invoke("inf:overlay:settings"),

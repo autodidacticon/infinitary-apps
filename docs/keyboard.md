@@ -1118,6 +1118,14 @@ or above a message box that stands there ("Where a hint stands"),
 listing each next key and its command's words;
 the push says null once the wait ends.
 The window hears the second key in `before-input-event`, whichever place the first was in: a listed key runs its pair once (`secondKeyCommand`) and reaches nothing else, and any other key ends the wait and acts as it would have, so a mismatch never swallows input.
+The one exception is Tab,
+which keeps its own job,
+so no pair ends on it:
+while the hint leaves keys out for want of room ("Where a hint stands"),
+the page says so (`inf:keyboard:next-hidden`),
+and Tab with no modifier shows the next of them (the `inf:keyboard:next-more` push) and the wait goes on;
+after the last of them it shows the first again.
+A wait begins with nothing left out until its page says so.
 A key pressed after a not-typing first key but before that key's offer landed reached its document before the wait began, so the wait hears it at its own offer instead, the same way.
 Such a key that is also an anywhere key, as Emacs on Linux's Ctrl+B after Ctrl+X, reaches the document too when it is one of the pairs that first key starts, so the pair runs at its offer instead of the anywhere command running at its press; right after a Ctrl+X cut in a text field, it therefore does nothing there.
 Escape (taken, to stop the wait), the window losing focus, the window page's navigation, recording a key and an input method's composition end it too, and so does focus moving to another document while a not-typing pair waits; a lone modifier and the first key held do not.
@@ -1284,15 +1292,22 @@ which follows the card's column and stands aside of it where the left rail needs
 `docs/renderer.md`,
 "Expanded panels beside the input"),
 and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
+A command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
 the hint takes the line of the captain's own words over it,
 so the reply stays in sight.
-A list of keys too long for one row takes two and may cover the pager's count.
+A list of keys too long for one row takes as many rows as the last turn's lane holds (`LAST_TURN_LANE`), where a rail lifted over the box ends, and may cover the pager's count.
+The keys that do not fit wait behind Tab, which the list names last, as More keys, and which shows the next of them ("Two-key shortcuts").
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
-and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside, and the key reminder and the next keys no wider than a narrowed box, their words inside it.
+and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,
+the key reminder and the next keys no wider than a narrowed box,
+their words inside it,
+a panel command's name with no break of its own included,
+and the next keys after tmux's prefix under a rail lifted over that box,
+Tab showing each of them.
 
 ### The key reminder
 
@@ -1336,7 +1351,99 @@ and its rules are in `docs/live-voice/mute-key.md`.
 
 ## Tests
 
-- Unit: `src/shared/keyReminders.test.ts` (when a reminder shows, the keys a press keeps, ⌘1 to ⌘4 stopping together, a changed key showing it again), `src/main/keyReminders.test.ts` (the switch and the keys pressed kept across a restart), `src/shared/keyPresets.test.ts` (each preset's keys survive the resolve and the rules, each hint names the preset's own key, Legacy is the catalog's, ⌘1 to ⌘4 in every preset, which presets are offered), `src/shared/keyboard.test.ts` (the catalog, who runs each window command, chords, scopes, repeat, changed keys, two-key shortcuts, accelerators, hints), `src/shared/keymap.test.ts` (what is saved, which keys a command may take, clashes, the installed map, a refused change, the changes Keyboard settings makes, a panel's commands and their first-come keys, every refusal worded from the catalog), `src/renderer/src/plugins/panelCards.test.ts` (a panel's commands listed, refused and run), `src/main/keyboard.test.ts` (a window command runs once and its key is cancelled, held or not; ordinary dispatch tells the shell the command's id without the key or typed text; every other key reaches the page; two keys, their wait with no time limit, the next keys told to the page, a plain first key when not typing and an arrow second; recording; installs; a movement key pressed into the page or handed to the frame holding focus, and never pressing another), `src/renderer/src/app/regions.test.ts` (the directional part commands' nearest part), `src/main/shell.test.ts` (a view's keys are its own), `src/core/preferences/shellPreferences.test.ts` (the `keyboard` row), `src/renderer/src/settings/keyRecorder.test.ts` (the recorder's keys, verdicts and saves), `composerKeys.test.ts` (the shell keys and recall through `messageKey`), `src/renderer/src/app/composer.test.ts` ("going to the main message"), `commandRefusals.test.ts` (why each command cannot run), `commandRows.test.ts` (command search's list, matching by a label's and other words, the app's own panels' commands in another language, and arrows), `src/shared/appPanelWords.test.ts` (the app's own panels' commands worded from the catalog, their English the manifest's), `footerGroups.test.ts` (the order the choice keys press a card's buttons), `CardThread.test.tsx` (the thread's Collapse thread and its latest line, pressed by a key or the pointer), `src/main/appMenu.test.ts` (the release View boundary and the Help menu's What’s New, greyed out until a note was shown, and its key), `src/main/rendererRecovery.test.ts` (crash recovery, the one-minute limit and exits that do not reload), `src/panels/now/nav.test.ts` (the Tasks list's stops and keys), `boardTiles.test.ts` (the task board's arrows), `boardMoves.test.ts` (its menu's entries), `SettingsScreen.test.tsx` (the tabs' keys and their one Tab stop), `src/renderer/src/settings/panelsWords.test.ts` (Settings → Panels' rows and their arrows), `src/renderer/src/plugins/panelDrag.test.ts` (a panel's ⌥ and arrow chords), `railStore.test.ts` (a panel's body asked to take focus), `panelCards.test.ts` (an ask's way in and F6's ask for focus), `frameRealm/panelProps.test.ts` (both heard in a frame, and a panel's keys read from its view state, each marked with its command), `frameRealm/keyClicks.test.ts` (a panel page's mouse click on a marked control told to the window, and no other click), `src/renderer/src/plugins/panelActions.test.ts` (`keys.clicked` answered only while the page holds focus, for its own panel, and never for a draft), `src/renderer/src/app/keyHints.test.ts` (a panel's keys: its own commands that have one, as each system draws them, following a change), `keymap.test.ts` (a key saved under a retired command carried over), `cardKeys.test.ts` (the card's reading keys), `heldKeys.test.ts` (a held Enter presses once), `frameController.test.ts` ("a card body's keyboard": `keys`, `escape` from the current document only, `focus` to a born document; "stepping through a card body's questions") and `bridge.test.ts` (the `escape` envelope).
+- Unit:
+  `src/shared/keyReminders.test.ts` (when a reminder shows,
+  the keys a press keeps,
+  ⌘1 to ⌘4 stopping together,
+  a changed key showing it again),
+  `src/main/keyReminders.test.ts` (the switch and the keys pressed kept across a restart),
+  `src/shared/keyPresets.test.ts` (each preset's keys survive the resolve and the rules,
+  each hint names the preset's own key,
+  Legacy is the catalog's,
+  ⌘1 to ⌘4 in every preset,
+  which presets are offered),
+  `src/shared/keyboard.test.ts` (the catalog,
+  who runs each window command,
+  chords,
+  scopes,
+  repeat,
+  changed keys,
+  two-key shortcuts,
+  accelerators,
+  hints),
+  `src/shared/keymap.test.ts` (what is saved,
+  which keys a command may take,
+  clashes,
+  the installed map,
+  a refused change,
+  the changes Keyboard settings makes,
+  a panel's commands and their first-come keys,
+  every refusal worded from the catalog),
+  `src/renderer/src/plugins/panelCards.test.ts` (a panel's commands listed,
+  refused and run),
+  `src/main/keyboard.test.ts` (a window command runs once and its key is cancelled,
+  held or not;
+  ordinary dispatch tells the shell the command's id without the key or typed text;
+  every other key reaches the page;
+  two keys,
+  their wait with no time limit,
+  the next keys told to the page,
+  Tab showing the ones its hint leaves out,
+  a plain first key when not typing and an arrow second;
+  recording;
+  installs;
+  a movement key pressed into the page or handed to the frame holding focus,
+  and never pressing another),
+  `src/renderer/src/app/regions.test.ts` (the directional part commands' nearest part),
+  `src/main/shell.test.ts` (a view's keys are its own),
+  `src/core/preferences/shellPreferences.test.ts` (the `keyboard` row),
+  `src/renderer/src/settings/keyRecorder.test.ts` (the recorder's keys,
+  verdicts and saves),
+  `composerKeys.test.ts` (the shell keys and recall through `messageKey`),
+  `src/renderer/src/app/composer.test.ts` ("going to the main message"),
+  `commandRefusals.test.ts` (why each command cannot run),
+  `commandRows.test.ts` (command search's list,
+  matching by a label's and other words,
+  the app's own panels' commands in another language,
+  and arrows),
+  `src/shared/appPanelWords.test.ts` (the app's own panels' commands worded from the catalog,
+  their English the manifest's),
+  `footerGroups.test.ts` (the order the choice keys press a card's buttons),
+  `CardThread.test.tsx` (the thread's Collapse thread and its latest line,
+  pressed by a key or the pointer),
+  `src/main/appMenu.test.ts` (the release View boundary and the Help menu's What’s New,
+  greyed out until a note was shown,
+  and its key),
+  `src/main/rendererRecovery.test.ts` (crash recovery,
+  the one-minute limit and exits that do not reload),
+  `src/panels/now/nav.test.ts` (the Tasks list's stops and keys),
+  `boardTiles.test.ts` (the task board's arrows),
+  `boardMoves.test.ts` (its menu's entries),
+  `SettingsScreen.test.tsx` (the tabs' keys and their one Tab stop),
+  `src/renderer/src/settings/panelsWords.test.ts` (Settings → Panels' rows and their arrows),
+  `src/renderer/src/plugins/panelDrag.test.ts` (a panel's ⌥ and arrow chords),
+  `railStore.test.ts` (a panel's body asked to take focus),
+  `panelCards.test.ts` (an ask's way in and F6's ask for focus),
+  `frameRealm/panelProps.test.ts` (both heard in a frame,
+  and a panel's keys read from its view state,
+  each marked with its command),
+  `frameRealm/keyClicks.test.ts` (a panel page's mouse click on a marked control told to the window,
+  and no other click),
+  `src/renderer/src/plugins/panelActions.test.ts` (`keys.clicked` answered only while the page holds focus,
+  for its own panel,
+  and never for a draft),
+  `src/renderer/src/app/keyHints.test.ts` (a panel's keys:
+  its own commands that have one,
+  as each system draws them,
+  following a change),
+  `keymap.test.ts` (a key saved under a retired command carried over),
+  `cardKeys.test.ts` (the card's reading keys),
+  `heldKeys.test.ts` (a held Enter presses once),
+  `frameController.test.ts` ("a card body's keyboard":
+  `keys`,
+  `escape` from the current document only,
+  `focus` to a born document;
+  "stepping through a card body's questions") and `bridge.test.ts` (the `escape` envelope).
 - E2E: `tests/e2e/release-menu.spec.ts` (the developer boundary in development, stamped local packages and release, a real crashed page recovered and a second crash stopped), `tests/e2e/window-size.spec.ts` (the size keys, the menu and the picker share one saved size), `tests/e2e/keyboard-routing.spec.ts` (⌘L from a card drawn inline, a card served at its own host, a card's reply, the Tasks panel and Settings; command search from inside a card, its reasons, Escape and running a row; the reply, card, task and Settings keys from inside a card; putting a card with unsent answers aside from command search without a confirmation) and `tests/e2e/multiline-composer.spec.ts` (the shell keys with undo, Ctrl+P and recall).
   `tests/e2e/key-reminder.spec.ts`:
   a mouse click on Put aside shows its key at the bottom of the window and Enter on it shows none,

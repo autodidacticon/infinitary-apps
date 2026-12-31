@@ -13,6 +13,7 @@ import {
   followWindowCommands,
   InstalledKeymap,
   moveCommands,
+  nextKeysHidden,
   offerWindowKey,
   recordWindowKeys,
   shellCommands,
@@ -285,6 +286,41 @@ describe("two-key shortcuts", () => {
     ]);
   });
 
+  // Outside request #2822: a next-keys hint kept to the room beside the left rail
+  // leaves keys out, and Tab shows them.
+  it("takes Tab for the next keys only while the page says its hint leaves some out", () => {
+    const { win, contents, type, sent } = windowWithKeys();
+    const { ran, handlers } = recordingHandlers();
+    followWindowCommands(win, handlers, keys);
+    const more = () => sent.filter(([channel]) => channel === "inf:keyboard:next-more").length;
+    // Said before any wait, it is not kept for the next one.
+    nextKeysHidden(contents, true);
+    type({ key: "j", code: "KeyJ", meta: true });
+    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
+    expect(type({ key: "s", code: "KeyS" })).toBe(false);
+    type({ key: "j", code: "KeyJ", meta: true });
+    nextKeysHidden(contents, true);
+    expect(type({ key: "Tab", code: "Tab" })).toBe(true);
+    // A held Tab is taken without paging on.
+    expect(type({ key: "Tab", code: "Tab", isAutoRepeat: true })).toBe(true);
+    expect(type({ key: "Tab", code: "Tab" })).toBe(true);
+    expect(more()).toBe(2);
+    expect(type({ key: "s", code: "KeyS" })).toBe(true);
+    expect(ran).toEqual(["settings.keyboard"]);
+    // ⇧Tab is not the key: it ends the wait and acts as usual.
+    type({ key: "j", code: "KeyJ", meta: true });
+    nextKeysHidden(contents, true);
+    expect(type({ key: "Tab", code: "Tab", shift: true })).toBe(false);
+    expect(type({ key: "s", code: "KeyS" })).toBe(false);
+    // A wait starts again with nothing left out, until the page says so.
+    type({ key: "j", code: "KeyJ", meta: true });
+    nextKeysHidden(contents, true);
+    nextKeysHidden(contents, false);
+    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
+    expect(more()).toBe(2);
+    expect(ran).toEqual(["settings.keyboard"]);
+  });
+
   it("runs a pair whose second key is an arrow, and an unlisted key after a first acts as usual", () => {
     const { win, type } = windowWithKeys();
     const { ran, handlers } = recordingHandlers();
@@ -367,6 +403,15 @@ describe("a plain first key when not typing", () => {
     startWait();
     expect(type({ key: "s", code: "KeyS" })).toBe(true);
     expect(ran).toEqual(["cards.next", "settings.open"]);
+  });
+
+  it("leaves Tab to the document focus moved to, even while the hint leaves keys out", () => {
+    const { contents, type, sent, startWait, focusFrame } = fixture();
+    startWait();
+    nextKeysHidden(contents, true);
+    focusFrame("project-note");
+    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
+    expect(sent.some(([channel]) => channel === "inf:keyboard:next-more")).toBe(false);
   });
 
   it("ends on an unlisted key, which reaches the page, and once focus moves to another document", () => {

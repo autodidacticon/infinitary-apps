@@ -472,6 +472,8 @@ export const pushContract = {
   // The window took a two-key shortcut's first key and waits for the second:
   // each pair that may follow, for the next-keys hint, or null once it stopped.
   "inf:keyboard:next": { payload: nextKeysSchema, surface: "host" },
+  // Tab while the next-keys hint leaves keys out: show the ones after those it shows.
+  "inf:keyboard:next-more": { payload: z.object({}), surface: "host" },
   // The card overlay's switch and key changed (docs/card-overlay.md).
   "inf:overlay:settings": { payload: cardOverlaySchema, surface: "host" },
   // The call another page of this program holds now, or null once none does (docs/live-voice.md).

@@ -580,6 +580,10 @@ export type FirstmateApi = SignInsApi & {
     onNext: (
       listener: (next: readonly import("./keyboard").NextKey[] | null) => void,
     ) => () => void;
+    /** Says whether the next-keys hint leaves keys out, so Tab shows them instead of ending the wait. */
+    nextHidden: (hidden: boolean) => Promise<{ ok: true }>;
+    /** Tab was pressed while the next-keys hint left keys out: show the ones after those it shows. */
+    onNextMore: (listener: () => void) => () => void;
   };
   /**
    * The card overlay (docs/card-overlay.md): its switch and key, this

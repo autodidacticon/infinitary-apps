@@ -125,6 +125,7 @@
   "shellMainMessageRecording": "Hay una grabación en curso",
   "shellNextKeysHint": "Esc cancela\u2003cualquier otra tecla actúa como siempre",
   "shellNextKeysLabel": "Teclas siguientes",
+  "shellNextKeysMore": "Más teclas",
   "shellNextKeysThen": "luego",
   "shellProjectAll": "Todos los proyectos",
   "shellProjectCloseRow": "Cerrar la fila de proyectos",

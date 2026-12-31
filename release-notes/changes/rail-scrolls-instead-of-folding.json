@@ -5,7 +5,7 @@
       "kind": "fix",
       "area": "other",
       "title": "The left rail scrolls instead of folding its panels",
-      "body": "When the open panels on the left rail need more room than the window gives them, the rail now scrolls instead of folding them to their headers. Before, you could only read them one after another. In a narrow window, the rail ends above the message box and still scrolls, and the message box gets narrower, or moves aside at a larger Size, where it would otherwise leave the rail no room. The right rail folds its panels as before.",
+      "body": "When the open panels on the left rail need more room than the window gives them, the rail now scrolls instead of folding them to their headers. Before, you could only read them one after another. In a narrow window, the rail ends above the message box and still scrolls, and the message box gets narrower, or moves aside at a larger Size, where it would otherwise leave the rail no room. The right rail folds its panels as before. Above a narrowed message box, the list of keys that may follow a two-key shortcut's first key stays clear of the rail, and Tab shows the keys it has no room for.",
       "picture": {
         "dark": "rail-scrolls-instead-of-folding-dark.webp",
         "light": "rail-scrolls-instead-of-folding-light.webp",

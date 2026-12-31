@@ -121,6 +121,7 @@
   "shellMainMessageRecording": "正在录音",
   "shellNextKeysHint": "Esc 取消\u2003其他按键照常生效",
   "shellNextKeysLabel": "后续按键",
+  "shellNextKeysMore": "更多按键",
   "shellNextKeysThen": "然后",
   "shellProjectAll": "所有项目",
   "shellProjectCloseRow": "关闭项目栏",
