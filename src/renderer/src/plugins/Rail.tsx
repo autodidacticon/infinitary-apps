@@ -162,12 +162,10 @@ export function Rail({
       });
       const newest = railStore.newestExpanded(shown.map((panel) => panel.id));
       const readings = shown.map((panel) => ({ ...panel, newest: panel.id === newest }));
-      const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
-      const slotRoom = slot ? slot.offsetHeight + gap : 0;
-      const height = rail.clientHeight - px("padding-top") - px("padding-bottom") - slotRoom;
+      const height = rail.clientHeight - px("padding-top") - px("padding-bottom");
       // A lifted rail's margin is the composer's growth: unlifted, it has none.
       // Read from tokens, not the current padding, which folding the rails zeroes.
-      const unlifted = row - ownPadding - slotRoom;
+      const unlifted = row - ownPadding;
       // Before the core writes the arrangement, the newest More pick still
       // leads the saved priority list.
       const picked = layout.morePick ?? layout.panelOrder?.[0];

@@ -465,10 +465,6 @@ html[data-card-maximized] [data-prompt-notices] {
 [data-rail][data-rail-headers-only] > [data-side-panel] {
   margin-top: 0;
 }
-/* The create-your-own-panel slot is no header: it stays at the top. */
-[data-rail][data-rail-headers-only] > [data-create-panel-slot] {
-  margin-bottom: auto;
-}
 
 /* A panel a crewmate is building (docs/personal-panels.md, "Built apart"):
    drawn as a rail draws it, at rail width and up to a rail's height, but

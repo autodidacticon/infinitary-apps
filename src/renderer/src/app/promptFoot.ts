@@ -142,13 +142,10 @@ function liftedRoom(
  */
 function liftedRoomShowsHeaders(rail: HTMLElement, stacked: number): boolean {
   return withProbe((px) => {
-    const gap = Number.parseFloat(getComputedStyle(rail).rowGap) || 0;
-    const slot = rail.querySelector<HTMLElement>("[data-create-panel-slot]:not([hidden])");
     const panels = rail.querySelectorAll(
       ":scope > [data-side-panel]:not([data-side-panel-off-rail])",
     ).length;
-    const need = headerStack(rail, panels, px) + (slot ? slot.offsetHeight + gap : 0);
-    return liftedRoom(rail, stacked, px) >= need;
+    return liftedRoom(rail, stacked, px) >= headerStack(rail, panels, px);
   });
 }
 
