@@ -342,12 +342,13 @@ export const shellChannels = {
     request: z.tuple([]),
     response: okSchema,
   },
-  // Whether the next-keys hint leaves keys out for want of room (docs/keyboard.md,
-  // "Two-key shortcuts"): while it does, Tab shows the next of them instead of ending the wait.
+  // Whether the next-keys hint for a wait, by its number, leaves keys out for want of room
+  // (docs/keyboard.md, "Two-key shortcuts"): while it does, a plain Tab shows the next of
+  // them instead of ending that wait.
   "inf:keyboard:next-hidden": {
     effect: "change",
     surface: "host",
-    request: z.tuple([z.boolean()]),
+    request: z.tuple([z.number().int().nonnegative(), z.boolean()]),
     response: okSchema,
   },
   // While recording, keys go only to Keyboard settings, never to a command.

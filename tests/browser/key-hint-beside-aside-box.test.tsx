@@ -78,13 +78,30 @@ let installs = 0;
 /** The key reminder's words for the sound button, as it showed in that window. */
 const REMINDER = `${m.commandAmbientToggle()} ${m.shellKeyReminderHint()}`;
 
-/** Draws `hint` in that window's page, over a message box that stood aside and, with `narrowed`, narrowed. */
-function draw(hint: React.ReactNode, cardShift: number, narrowed?: number): HTMLElement {
+/**
+ * Draws `hint` in that window's page, over a message box that stood aside and, with `narrowed`,
+ * narrowed; with `reply`, the first mate's reply shows above the box.
+ */
+function draw(
+  hint: React.ReactNode,
+  cardShift: number,
+  narrowed?: number,
+  reply?: string,
+): HTMLElement {
   const sheet = document.createElement("style");
   sheet.textContent = styles;
   // The box the hint reads its place from; the hint never measures it.
   const dock = document.createElement("div");
   dock.setAttribute("data-prompt-dock", "");
+  if (reply !== undefined) {
+    const pair = document.createElement("div");
+    pair.setAttribute("data-last-turn-pair", "");
+    const row = document.createElement("div");
+    row.className = "row mate";
+    row.textContent = reply;
+    pair.append(row);
+    dock.append(pair);
+  }
   const overlay = document.createElement("div");
   overlay.style.cssText = `position: absolute; left: 0; top: 0; width: ${PAGE.width}px; height: ${PAGE.height}px;`;
   document.head.append(sheet);
@@ -107,12 +124,16 @@ async function drawHint(cardShift: number, narrowed?: number): Promise<HTMLEleme
   return above(overlay, "[data-key-hint-place]");
 }
 
-/** The hint `selector` finds once it stands above the box. */
-async function above(overlay: HTMLElement, selector: string): Promise<HTMLElement> {
+/** The hint `selector` finds once it stands above the box, in `place`. */
+async function above(
+  overlay: HTMLElement,
+  selector: string,
+  place: "line" | "words" = "line",
+): Promise<HTMLElement> {
   await expect.poll(() => overlay.querySelector(selector)).not.toBeNull();
   const hint = overlay.querySelector<HTMLElement>(selector);
   if (!hint) throw new Error(`${selector} is not drawn`);
-  await expect.poll(() => hint.getAttribute("data-key-hint-place")).toBe("line");
+  await expect.poll(() => hint.getAttribute("data-key-hint-place")).toBe(place);
   return hint;
 }
 
@@ -143,11 +164,16 @@ function wordsSpan(hint: HTMLElement): { left: number; right: number } {
   return { left, right };
 }
 
-/** The tops of the lines `node`'s words are painted on. */
-function lineTops(node: HTMLElement): number[] {
+/** The boxes `node`'s words and key caps are painted in, a line of words each. */
+function paintedLines(node: HTMLElement): DOMRect[] {
   const range = document.createRange();
   range.selectNodeContents(node);
-  return [...new Set([...range.getClientRects()].map((line) => Math.round(line.top)))];
+  return [...range.getClientRects()];
+}
+
+/** The tops of the lines `node`'s words are painted on. */
+function lineTops(node: HTMLElement): number[] {
+  return [...new Set(paintedLines(node).map((line) => Math.round(line.top)))];
 }
 
 /** The hint and every word it paints lie inside the narrowed box's columns. */
@@ -206,11 +232,19 @@ function tmuxNextKeys(panels: readonly PanelCommand[] = []): NextKey[] {
   return nextKeys(press, {}, bindings, panels);
 }
 
+let waits = 0;
+/** The main process starts a wait for `next`, numbered as it numbers each wait. */
+function startWait(next: NextKey[]): number {
+  const wait = ++waits;
+  bridge.push("inf:keyboard:next", { next, wait });
+  return wait;
+}
+
 test("the next keys after tmux's prefix wrap their words inside a narrowed box", async () => {
   const next = tmuxNextKeys();
   expect(next.length).toBeGreaterThan(1);
   const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
-  bridge.push("inf:keyboard:next", { next });
+  startWait(next);
   const hint = await above(overlay, "[data-next-keys]");
   expectInsideNarrowedBox(hint);
 });
@@ -233,13 +267,24 @@ function liftedRailEnd(): number {
 const shownKeys = (hint: HTMLElement) =>
   [...hint.querySelectorAll("[data-next-key]")].map((key) => key.getAttribute("data-next-key"));
 
+/** Tab in wait `wait`, which the main process took for the next keys: the strip shows its next page. */
+async function showMore(hint: HTMLElement, wait: number): Promise<void> {
+  const page = shownKeys(hint);
+  bridge.push("inf:keyboard:next-more", { wait });
+  await expect.poll(() => shownKeys(hint)).not.toEqual(page);
+}
+
 // The captain's choice on the review of outside request #2822: the narrowed list
 // keeps to the room above the box, and every key stays reachable by the keyboard.
 test("the next keys after tmux's prefix stay under a left rail lifted over a narrowed box, Tab showing the rest", async () => {
   const next = tmuxNextKeys();
   const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
-  bridge.push("inf:keyboard:next", { next });
+  const wait = startWait(next);
   const hint = await above(overlay, "[data-next-keys]");
+  // A Tab the main process took in an earlier wait shows nothing in this one.
+  const first = shownKeys(hint);
+  flushSync(() => bridge.push("inf:keyboard:next-more", { wait: wait - 1 }));
+  expect(shownKeys(hint)).toEqual(first);
   const railEnd = liftedRailEnd();
   const pages: (string | null)[][] = [];
   for (let page = shownKeys(hint); pages.length <= next.length; page = shownKeys(hint)) {
@@ -249,16 +294,15 @@ test("the next keys after tmux's prefix stay under a left rail lifted over a nar
     expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
     pages.push(page);
     if (pages.flat().length >= next.length) break;
-    bridge.push("inf:keyboard:next-more", {});
-    await expect.poll(() => shownKeys(hint)[0]).not.toBe(page[0]);
+    await showMore(hint, wait);
   }
   expect(pages.length).toBeGreaterThan(1);
   expect(pages.flat()).toEqual(next.map(({ id }) => id));
   // The main process takes Tab for them only while the strip says it leaves keys out.
-  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([true]);
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
   // After the last page, the first again.
-  bridge.push("inf:keyboard:next-more", {});
-  await expect.poll(() => shownKeys(hint)).toEqual(pages[0]);
+  await showMore(hint, wait);
+  expect(shownKeys(hint)).toEqual(pages[0]);
 });
 
 /** A panel's command whose name, within the 60 letters a manifest allows, has no break of its own. */
@@ -306,22 +350,62 @@ test("a click's key reminder breaks a panel command's unbroken name inside a nar
   expect(lineTops(key)).toHaveLength(1);
 });
 
-test("the next keys break a panel command's unbroken name inside a narrowed box", async () => {
+// Outside request #2822, on review: with the first mate's reply showing, the strip stands
+// higher over the box and has the least room, yet a page holding one long name keeps it whole.
+test("with a reply showing, a page holding only a panel command's unbroken name keeps it, its key and More whole under the left rail", async () => {
   installUnbroken();
   const next = tmuxNextKeys([UNBROKEN]);
   expect(next.map(({ id }) => id)).toContain(UNBROKEN.id);
-  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
-  bridge.push("inf:keyboard:next", { next });
-  const hint = await above(overlay, "[data-next-keys]");
+  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH, "The rail scrolls now.");
+  const wait = startWait(next);
+  const hint = await above(overlay, "[data-next-keys]", "words");
   for (let shown = 0; !hint.querySelector(`[data-next-key="${UNBROKEN.id}"]`); shown++) {
     expect(shown).toBeLessThan(next.length);
-    const page = shownKeys(hint);
-    bridge.push("inf:keyboard:next-more", {});
-    await expect.poll(() => shownKeys(hint)[0]).not.toBe(page[0]);
+    await showMore(hint, wait);
   }
-  expect(hint.textContent).toContain(UNBROKEN.label);
+  expect(shownKeys(hint)).toEqual([UNBROKEN.id]);
+  const entry = hint.querySelector<HTMLElement>(`[data-next-key="${UNBROKEN.id}"]`);
+  const more = hint.querySelector<HTMLElement>("[data-next-keys-more]");
+  if (!entry || !more) throw new Error("The name or More is not drawn");
+  expect(entry.textContent).toContain(UNBROKEN.label);
+  expect(hint.getBoundingClientRect().top).toBeGreaterThanOrEqual(liftedRailEnd() - 0.5);
   expectInsideNarrowedBox(hint);
-  // Its two lines leave room for the lead and More but not the Esc line, which that page leaves out rather than cut.
+  // Every line the name, its key and More paint lies inside the strip's edges, none cut by them.
+  const inside = hint.getBoundingClientRect().top + hint.clientTop;
+  for (const line of [...paintedLines(entry), ...paintedLines(more)]) {
+    expect(line.top).toBeGreaterThanOrEqual(inside - 0.5);
+    expect(line.bottom).toBeLessThanOrEqual(inside + hint.clientHeight + 0.5);
+  }
+  // The page tells the main process it leaves keys out, so Tab shows the next of them.
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
+  await showMore(hint, wait);
+  expect(shownKeys(hint)).not.toContain(UNBROKEN.id);
+});
+
+// Outside request #2822, on review: the bound and its pages are for a narrowed box alone.
+test("over a box that is not narrowed the next keys show whole, with no More, and leave Tab alone", async () => {
+  const next = tmuxNextKeys();
+  const overlay = draw(<NextKeysHint />, 0);
+  const wait = startWait(next);
+  const hint = await above(overlay, "[data-next-keys]");
+  await expect
+    .poll(() => bridge.requests("inf:keyboard:next-hidden").at(-1))
+    .toEqual([wait, false]);
+  expect(shownKeys(hint)).toEqual(next.map(({ id }) => id));
+  expect(hint.querySelector("[data-next-keys-more]")).toBeNull();
   expect(hint.scrollHeight).toBeLessThanOrEqual(hint.clientHeight);
-  expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
+});
+
+test("once the box stops being narrowed, a strip on a later page shows every key again and gives Tab back", async () => {
+  const next = tmuxNextKeys();
+  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
+  const wait = startWait(next);
+  const hint = await above(overlay, "[data-next-keys]");
+  await showMore(hint, wait);
+  expect(shownKeys(hint)).not.toContain(next[0]?.id);
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, true]);
+  document.documentElement.style.removeProperty(PROMPT_NARROWED);
+  await expect.poll(() => shownKeys(hint)).toEqual(next.map(({ id }) => id));
+  expect(hint.querySelector("[data-next-keys-more]")).toBeNull();
+  expect(bridge.requests("inf:keyboard:next-hidden").at(-1)).toEqual([wait, false]);
 });

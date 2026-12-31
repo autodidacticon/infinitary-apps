@@ -8,7 +8,6 @@ import { useInstalledKeymap } from "../design/core/installedKeys";
 import { KeyCap } from "../design/core/KeyCap";
 import { type HintPlace, KeyHintBox } from "./KeyHintBox";
 import { useCommandKeys } from "./keyHints";
-import { PROMPT_NARROWED } from "./promptFoot";
 
 /**
  * The next-keys hint (design skill `components/core/NextKeysHint.prompt.md`,
@@ -16,40 +15,48 @@ import { PROMPT_NARROWED } from "./promptFoot";
  * two-key shortcut's second key, a quiet strip (./KeyHintBox)
  * lists each key that may follow and what the pair does. The main process
  * says which pairs; the strip only draws them, and takes no pointer. Above
- * the message box the strip keeps to the last turn's lane: the keys it has
- * no room for wait behind Tab, which shows them a page at a time.
+ * a narrowed message box the strip keeps to the last turn's lane: the keys it
+ * has no room for wait behind Tab, which shows them a page at a time.
  */
 export function NextKeysHint() {
-  const [wait, setWait] = useState<{ next: readonly NextKey[]; count: number } | null>(null);
+  const [wait, setWait] = useState<{ next: readonly NextKey[]; id: number } | null>(null);
   const visual = useCardVisual((s) => s.frame !== null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(
-    () =>
-      window.infinitary.keyboard.onNext((next) =>
-        setWait((was) => (next ? { next, count: (was?.count ?? 0) + 1 } : null)),
-      ),
+    () => window.infinitary.keyboard.onNext((next, id) => setWait(next ? { next, id } : null)),
     [],
   );
   const first = wait?.next[0];
   if (!wait || !first) return visual ? <VisualStrip /> : null;
   return (
     <Strip label={m.shellNextKeysLabel()} bounded boxRef={box} data-next-keys="">
-      {(place) => (
-        // A new wait or another place starts again from the first key.
-        <NextKeysPage key={`${wait.count} ${place}`} next={wait.next} place={place} box={box} />
+      {(place, cap) => (
+        // A new wait, another place or another cap starts again from the first key.
+        <NextKeysPage
+          key={`${wait.id} ${place} ${cap}`}
+          wait={wait.id}
+          next={wait.next}
+          capped={cap !== null}
+          box={box}
+        />
       )}
     </Strip>
   );
 }
 
-/** The keys one page of the strip shows, from `start`, as many as fit (`fit`, null until measured). */
+/**
+ * The keys one page of wait `wait`'s strip shows, from `start`: all of them,
+ * or while `capped`, as many as fit (`fit`, null until measured).
+ */
 function NextKeysPage({
+  wait,
   next,
-  place,
+  capped,
   box,
 }: {
+  wait: number;
   next: readonly NextKey[];
-  place: HintPlace;
+  capped: boolean;
   box: RefObject<HTMLDivElement | null>;
 }) {
   const { panels } = useInstalledKeymap();
@@ -59,68 +66,62 @@ function NextKeysPage({
   const [tight, setTight] = useState(false);
   const shown = next.slice(start, fit === null ? undefined : start + fit);
   const hidden = shown.length < next.length;
+  const told = useRef<boolean | null>(null);
 
-  // Before paint, until the keys fit: keep those whose row ends inside the box, one
-  // less for the More keys entry the cut brings, and measure again. A page with room
-  // for one key and More, such as a name wrapped to two lines, leaves out the Esc line.
+  // Before paint, while capped and until the keys fit: keep those whose row ends inside the
+  // box, one less for the More keys entry the cut brings, and measure again. A page with room
+  // for one key alone, such as a name wrapped over lines, draws More beside the lead and leaves
+  // out the Esc line. Only the page as it stays tells the main process whether Tab has keys to
+  // show: a measuring draw in between would hand Tab over and back.
   useLayoutEffect(() => {
     const el = box.current;
-    if (place === "bottom" || !el || el.scrollHeight <= el.clientHeight) return;
-    const keys = [...el.querySelectorAll<HTMLElement>("[data-next-key]")];
-    if (keys.length <= 1) {
-      setTight(true);
-      return;
+    if (capped && el && el.scrollHeight > el.clientHeight) {
+      const keys = [...el.querySelectorAll<HTMLElement>("[data-next-key]")];
+      if (keys.length > 1) {
+        const fits = keys.filter((key) => key.offsetTop + key.offsetHeight <= el.clientHeight);
+        setFit(Math.max(1, fits.length - 1));
+        return;
+      }
+      if (!tight) {
+        setTight(true);
+        return;
+      }
     }
-    const fits = keys.filter((key) => key.offsetTop + key.offsetHeight <= el.clientHeight);
-    setFit(Math.max(1, fits.length - 1));
+    if (told.current === hidden) return;
+    told.current = hidden;
+    void window.infinitary.keyboard.nextHidden(wait, hidden);
   });
 
-  // The window's width and the message box's narrowing bound the strip: measure afresh.
-  useEffect(() => {
-    if (place === "bottom") return;
-    const root = document.documentElement;
-    let narrowed = root.style.getPropertyValue(PROMPT_NARROWED);
-    const remeasure = () => {
-      setFit(null);
-      setTight(false);
-    };
-    const watch = new MutationObserver(() => {
-      const now = root.style.getPropertyValue(PROMPT_NARROWED);
-      if (now === narrowed) return;
-      narrowed = now;
-      remeasure();
-    });
-    watch.observe(root, { attributes: true, attributeFilter: ["style"] });
-    window.addEventListener("resize", remeasure);
-    return () => {
-      watch.disconnect();
-      window.removeEventListener("resize", remeasure);
-    };
-  }, [place]);
-
-  // The main process takes Tab for the next page only while the strip says keys wait behind it.
-  useEffect(() => {
-    void window.infinitary.keyboard.nextHidden(hidden);
-  }, [hidden]);
   useEffect(
     () =>
-      window.infinitary.keyboard.onNextMore(() => {
+      window.infinitary.keyboard.onNextMore((more) => {
+        if (more !== wait) return;
         const after = start + shown.length;
         setStart(after >= next.length ? 0 : after);
         setFit(null);
         setTight(false);
       }),
-    [start, shown.length, next.length],
+    [wait, start, shown.length, next.length],
   );
 
   const lead = next[0];
   if (!lead) return null;
+  const more = hidden && (
+    <span
+      data-next-keys-more=""
+      style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}
+    >
+      <KeyCap>{chordLabel({ key: "Tab" }, system)}</KeyCap>
+      <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysMore()}</span>
+    </span>
+  );
   return (
     <>
       <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
         <KeyCap lit>{chordLabel(lead.binding, system)}</KeyCap>
         <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysThen()}</span>
       </span>
+      {tight && more}
       {shown.map(({ id, binding }) => (
         <span
           key={`${id} ${chordLabel(binding.second, system)}`}
@@ -128,22 +129,12 @@ function NextKeysPage({
           style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}
         >
           <KeyCap>{chordLabel(binding.second, system)}</KeyCap>
-          {/* `anywhere`, unlike `break-word`, lets the entry shrink to the box, so a name
-              with no break of its own breaks inside the box rather than leave it. */}
-          <span style={{ color: "var(--fg-2)", overflowWrap: "anywhere" }}>
+          <span style={{ color: "var(--fg-2)" }}>
             {commandEntry(id, panels, system)?.label ?? id}
           </span>
         </span>
       ))}
-      {hidden && (
-        <span
-          data-next-keys-more=""
-          style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}
-        >
-          <KeyCap>{chordLabel({ key: "Tab" }, system)}</KeyCap>
-          <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysMore()}</span>
-        </span>
-      )}
+      {!tight && more}
       {!tight && (
         <span
           style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--fg-3)" }}
@@ -264,7 +255,7 @@ function Strip({
   label: string;
   bounded?: boolean;
   boxRef?: RefObject<HTMLDivElement | null>;
-  children: React.ReactNode | ((place: HintPlace) => React.ReactNode);
+  children: React.ReactNode | ((place: HintPlace, cap: string | null) => React.ReactNode);
 } & Record<`data-${string}`, string>) {
   return (
     <KeyHintBox wide bounded={bounded} boxRef={boxRef} role="status" aria-label={label} {...data}>

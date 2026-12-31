@@ -390,8 +390,8 @@ export function registerIpc(options: IpcOptions): void {
     keyReminders.letterCommandRan();
     return { ok: true as const };
   });
-  handleInvoke("inf:keyboard:next-hidden", rendererSource, (event, hidden) => {
-    nextKeysHidden(event.sender, hidden);
+  handleInvoke("inf:keyboard:next-hidden", rendererSource, (event, wait, hidden) => {
+    nextKeysHidden(event.sender, wait, hidden);
     return { ok: true as const };
   });
   handleInvoke("inf:keyboard:record", rendererSource, (event, recording) => {

@@ -20,6 +20,11 @@ const ABOVE_BOX_PX = { line: 7, words: 29 } as const;
 
 const REPLY = "[data-last-turn-pair]:not([data-older], [data-leaving], [data-fading]) .row.mate";
 
+/** The narrowed message box's width while it is narrowed, or null. */
+function readNarrowed(): string | null {
+  return document.documentElement.style.getPropertyValue(PROMPT_NARROWED) || null;
+}
+
 function readPlace(): HintPlace {
   const root = document.documentElement;
   const dock = document.querySelector<HTMLElement>("[data-prompt-dock]");
@@ -43,16 +48,21 @@ function mark(owner: object, place: HintPlace | null): void {
   else document.documentElement.removeAttribute("data-key-hint-above");
 }
 
-function useHintPlace(): HintPlace {
+/** Where the hint stands, and the narrowed box's width it is capped to above that box, or null. */
+function useHintPlace(): { place: HintPlace; cap: string | null } {
   const home = useShellStore((s) => s.view === "home");
   const [read, setRead] = useState<HintPlace>("bottom");
+  const [narrowed, setNarrowed] = useState<string | null>(null);
   const place = home ? read : "bottom";
   useLayoutEffect(() => {
     if (!home) return;
-    const measure = () => setRead(readPlace());
+    const measure = () => {
+      setRead(readPlace());
+      setNarrowed(readNarrowed());
+    };
     measure();
     window.addEventListener("resize", measure);
-    // The floor and the notices' height are written on the root's own style.
+    // The floor, the notices' height and the box's narrowing are written on the root's own style.
     const root = new MutationObserver(measure);
     root.observe(document.documentElement, {
       attributes: true,
@@ -71,7 +81,7 @@ function useHintPlace(): HintPlace {
   const [owner] = useState(() => ({}));
   useLayoutEffect(() => mark(owner, place), [owner, place]);
   useEffect(() => () => mark(owner, null), [owner]);
-  return place;
+  return { place, cap: place === "bottom" ? null : narrowed };
 }
 
 /**
@@ -80,10 +90,11 @@ function useHintPlace(): HintPlace {
  * docs/keyboard.md, "Where a hint stands"): at the bottom of the window where
  * it is clear of the message box, and otherwise one 28 px row above the box,
  * as wide as its words. It takes no pointer. `wide` spans the window at the
- * bottom, as the list of next keys does. `bounded` keeps it, above the box,
- * within the last turn's lane, where a rail lifted over the box ends
- * (design/styles.css), and clips what does not fit there; `children` may
- * read the place to fit its words to it.
+ * bottom, as the list of next keys does. Above a narrowed box it is capped to
+ * the box's width, and `bounded` keeps it within the last turn's lane there,
+ * where a rail lifted over the box ends (design/styles.css), clipping what
+ * does not fit; `children` may read the place and that cap to fit its words
+ * to them.
  */
 export function KeyHintBox({
   wide = false,
@@ -95,10 +106,10 @@ export function KeyHintBox({
   wide?: boolean;
   bounded?: boolean;
   boxRef?: Ref<HTMLDivElement>;
-  children: React.ReactNode | ((place: HintPlace) => React.ReactNode);
+  children: React.ReactNode | ((place: HintPlace, cap: string | null) => React.ReactNode);
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "style" | "children"> &
   Record<`data-${string}`, string>) {
-  const place = useHintPlace();
+  const { place, cap } = useHintPlace();
   const cardShift = useShellStore((s) => s.cardColumnShift);
   const stands: React.CSSProperties =
     place === "bottom"
@@ -131,9 +142,14 @@ export function KeyHintBox({
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
           boxSizing: "border-box",
           minHeight: 28,
-          ...(bounded && {
-            maxHeight: `calc(${LAST_TURN_LANE}px + var(--space-4) - ${ABOVE_BOX_PX[place]}px)`,
-            overflow: "hidden",
+          ...(cap !== null && {
+            // `anywhere`, unlike `break-word`, lets a part shrink to the box, so a name with no
+            // break of its own breaks inside the box rather than leave it; it is inherited.
+            overflowWrap: "anywhere",
+            ...(bounded && {
+              maxHeight: `calc(${LAST_TURN_LANE}px + var(--space-4) - ${ABOVE_BOX_PX[place]}px)`,
+              overflow: "hidden",
+            }),
           }),
           padding: "0 var(--space-3)",
           alignItems: "center",
@@ -158,7 +174,7 @@ export function KeyHintBox({
         fontSize: "var(--text-sm)",
       }}
     >
-      {typeof children === "function" ? children(place) : children}
+      {typeof children === "function" ? children(place, cap) : children}
     </div>
   );
 }

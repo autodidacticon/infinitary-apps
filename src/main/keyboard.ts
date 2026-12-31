@@ -211,11 +211,11 @@ export function offerWindowKey(contents: WebContents, press: KeyPress, frame?: s
 }
 
 /** Each window's wait for a second key, told by its trusted page whether the hint leaves keys out. */
-const hiddenNextKeys = new WeakMap<WebContents, (hidden: boolean) => void>();
+const hiddenNextKeys = new WeakMap<WebContents, (wait: number, hidden: boolean) => void>();
 
-/** The trusted shell says whether its next-keys hint leaves keys out for want of room. */
-export function nextKeysHidden(contents: WebContents, hidden: boolean): void {
-  hiddenNextKeys.get(contents)?.(hidden);
+/** The trusted shell says whether its next-keys hint for wait `wait` leaves keys out for want of room. */
+export function nextKeysHidden(contents: WebContents, wait: number, hidden: boolean): void {
+  hiddenNextKeys.get(contents)?.(wait, hidden);
 }
 
 /**
@@ -373,7 +373,11 @@ export function followWindowCommands(
 ): void {
   const contents = win.webContents;
   let recording = false;
+  /** The last wait's number: the page's word on its hint names the wait it drew. */
+  let waits = 0;
   let waiting: {
+    /** Its number, which the next keys' push names, and the page's answers with it. */
+    id: number;
     first: KeyPress;
     notTyping: boolean;
     /** The frame that held focus at the first key: a not-typing wait ends once focus moves. */
@@ -381,16 +385,17 @@ export function followWindowCommands(
     /** The page's hint leaves keys out for want of room, so Tab shows them. */
     hidden: boolean;
   } | null = null;
-  const tellNext = (next: NextKey[] | null) => {
-    if (!contents.isDestroyed()) contents.send("inf:keyboard:next", { next });
+  const tellNext = (next: NextKey[] | null, wait: number) => {
+    if (!contents.isDestroyed()) contents.send("inf:keyboard:next", { next, wait });
   };
-  const tellMore = () => {
-    if (!contents.isDestroyed()) contents.send("inf:keyboard:next-more", {});
+  const tellMore = (wait: number) => {
+    if (!contents.isDestroyed()) contents.send("inf:keyboard:next-more", { wait });
   };
   const stopWaiting = () => {
     if (!waiting) return;
+    const { id } = waiting;
     waiting = null;
-    tellNext(null);
+    tellNext(null, id);
   };
   /**
    * The keys that reached a document and are not yet offered back, oldest
@@ -425,8 +430,9 @@ export function followWindowCommands(
     recording = false;
     stopWaiting();
   };
-  hiddenNextKeys.set(contents, (hidden) => {
-    if (waiting) waiting.hidden = hidden;
+  // A word on a wait that already ended is not for the one after it.
+  hiddenNextKeys.set(contents, (wait, hidden) => {
+    if (waiting?.id === wait) waiting.hidden = hidden;
   });
   recorders.set(contents, (on) => {
     witnessed = [];
@@ -493,8 +499,14 @@ export function followWindowCommands(
     }
     if (!press.repeat && startsTwoKeys(press, context, bindings, panels)) {
       take(event);
-      waiting = { first: press, notTyping, frame: contents.focusedFrame, hidden: false };
-      tellNext(nextKeys(press, context, bindings, panels));
+      waiting = {
+        id: ++waits,
+        first: press,
+        notTyping,
+        frame: contents.focusedFrame,
+        hidden: false,
+      };
+      tellNext(nextKeys(press, context, bindings, panels), waiting.id);
     }
   };
 
@@ -503,20 +515,21 @@ export function followWindowCommands(
    * the page in either place: true when the wait used it, false when the key
    * goes on as it would have with no wait. Only a key the hint lists runs a
    * pair; a not-typing wait ends once focus moved to another document. While
-   * the hint leaves keys out, Tab shows the next of them and the wait goes on.
+   * the hint leaves keys out, a plain Tab shows the next of them and the wait
+   * goes on.
    */
   const second = (event: { preventDefault: () => void }, press: KeyPress): boolean => {
     if (!waiting || MODIFIER_KEYS.has(press.key)) return false;
-    const { first, notTyping, frame, hidden } = waiting;
+    const { id: wait, first, notTyping, frame, hidden } = waiting;
     if (press.repeat && press.key === first.key) {
       take(event);
       return true;
     }
     const inPlaceStill = !notTyping || contents.focusedFrame === frame;
-    // Tab keeps its own job, so no pair ends on it (shared/keymap.ts).
+    // A plain Tab keeps its own job, so no pair ends on it; Control+Tab may (shared/keymap.ts).
     if (hidden && inPlaceStill && !press.composing && isMoreKeysPress(press)) {
       take(event);
-      if (!press.repeat) tellMore();
+      if (!press.repeat) tellMore(wait);
       return true;
     }
     stopWaiting();

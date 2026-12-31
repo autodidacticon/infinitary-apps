@@ -106,14 +106,12 @@ export function KeyReminder() {
       data-in-place-reveal="fade"
     >
       <span style={{ display: "inline-flex", alignItems: "baseline", gap: "var(--space-2)" }}>
-        {/* Kept whole: beside a name that may break anywhere, the row would shrink a
-            two-step key too, and break it between its steps. */}
+        {/* Kept whole: beside a name that may break anywhere (./KeyHintBox), the row would
+            shrink a two-step key too, and break it between its steps. */}
         <span style={{ flex: "none" }}>
           <KeyCap>{key}</KeyCap>
         </span>
-        {/* `anywhere`, unlike `break-word`, lets the part shrink to the box, so a name
-            with no break of its own breaks inside the box rather than leave it. */}
-        <span data-key-reminder-label="" style={{ color: "var(--fg-1)", overflowWrap: "anywhere" }}>
+        <span data-key-reminder-label="" style={{ color: "var(--fg-1)" }}>
           {label}
         </span>
         {notTyping && (

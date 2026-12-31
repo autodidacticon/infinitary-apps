@@ -1118,13 +1118,16 @@ or above a message box that stands there ("Where a hint stands"),
 listing each next key and its command's words;
 the push says null once the wait ends.
 The window hears the second key in `before-input-event`, whichever place the first was in: a listed key runs its pair once (`secondKeyCommand`) and reaches nothing else, and any other key ends the wait and acts as it would have, so a mismatch never swallows input.
-The one exception is Tab,
+The one exception is a plain Tab,
 which keeps its own job,
-so no pair ends on it:
+so no pair ends on it (Control+Tab may end one, as it never moves between controls):
 while the hint leaves keys out for want of room ("Where a hint stands"),
 the page says so (`inf:keyboard:next-hidden`),
-and Tab with no modifier shows the next of them (the `inf:keyboard:next-more` push) and the wait goes on;
+and a plain Tab shows the next of them (the `inf:keyboard:next-more` push) and the wait goes on;
 after the last of them it shows the first again.
+Each wait has a number, which the next-keys push carries and both messages name,
+so the page's word on a wait that already ended never reaches the one after it,
+and the page says so only of the page it keeps, never of a draw it measures on the way.
 A wait begins with nothing left out until its page says so.
 A key pressed after a not-typing first key but before that key's offer landed reached its document before the wait began, so the wait hears it at its own offer instead, the same way.
 Such a key that is also an anywhere key, as Emacs on Linux's Ctrl+B after Ctrl+X, reaches the document too when it is one of the pairs that first key starts, so the pair runs at its offer instead of the anywhere command running at its press; right after a Ctrl+X cut in a text field, it therefore does nothing there.
@@ -1292,23 +1295,28 @@ which follows the card's column and stands aside of it where the left rail needs
 `docs/renderer.md`,
 "Expanded panels beside the input"),
 and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
-A command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it, and the key beside it stays on one line.
+There a command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it, and the key beside it stays on one line.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
 the hint takes the line of the captain's own words over it,
 so the reply stays in sight.
-A list of keys too long for one row takes as many rows as the last turn's lane holds (`LAST_TURN_LANE`), where a rail lifted over the box ends, and may cover the pager's count.
-The keys that do not fit wait behind Tab, which the list names last, as More keys, and which shows the next of them ("Two-key shortcuts").
-A page with room for only one key and More leaves out the closing line that names Esc.
+A list of keys too long for one row takes two and may cover the pager's count.
+Over a narrowed box it takes as many rows as the last turn's lane holds (`LAST_TURN_LANE`), where a rail lifted over the box ends,
+and the keys that do not fit wait behind Tab, which the list names last, as More keys, and which shows the next of them ("Two-key shortcuts");
+once the box is no longer narrowed, the list shows whole again and Tab moves focus as usual.
+A page there with room for only one key draws More beside the first key and leaves out the closing line that names Esc,
+which keeps the longest name a panel's manifest allows whole even where the first mate's reply leaves the hint the least room.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
 and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,
 the key reminder and the next keys no wider than a narrowed box,
 their words inside it,
 a panel command's name with no break of its own included,
-and the next keys after tmux's prefix under a rail lifted over that box,
-Tab showing each of them.
+the next keys after tmux's prefix under a rail lifted over that box,
+Tab showing each of them,
+a page of one long name whole beside the first mate's reply,
+and the whole list over a box that is not narrowed or no longer is.
 
 ### The key reminder
 
