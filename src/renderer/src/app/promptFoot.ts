@@ -170,8 +170,7 @@ export const PROMPT_SHIFTED = "--prompt-shifted";
  * input must stand clear of a rail (`PROMPT_SHIFTED`). Its notices and a key
  * hint drawn above it (./KeyHintBox) centre on it by this same sum.
  */
-export const promptAside = (cardShift: number) =>
-  `(${cardShift}px + var(${PROMPT_SHIFTED}, 0px))`;
+export const promptAside = (cardShift: number) => `(${cardShift}px + var(${PROMPT_SHIFTED}, 0px))`;
 
 /** How the input is drawn instead of at its usual width and place, in px. */
 type Narrowing = { width: number; shift: number };

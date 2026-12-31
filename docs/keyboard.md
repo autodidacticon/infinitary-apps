@@ -1275,7 +1275,9 @@ Every hint reads the installed map, the same keys the window resolves.
 The key reminder, the next-keys hint and the cursor's keys draw in one box (`KeyHintBox`, `src/renderer/src/app/KeyHintBox.tsx`), which never covers the message box.
 It stands at the bottom of the window where 64 px or more are free under the message box and its notices, in Settings, and over a maximized card, which has no message box.
 With less room, as in a laptop's window (`docs/renderer.md`, "Short windows"), it stands above the box in one 28 px row as wide as its words, centred on the box,
-which follows the card's column and stands aside of it where the left rail needs the room (`promptAside` in `src/renderer/src/app/promptFoot.ts`, `docs/renderer.md`, "Expanded panels beside the input").
+which follows the card's column and stands aside of it where the left rail needs the room (`promptAside` in `src/renderer/src/app/promptFoot.ts`,
+`docs/renderer.md`,
+"Expanded panels beside the input").
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
