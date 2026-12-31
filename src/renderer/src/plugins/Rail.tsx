@@ -15,7 +15,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useHeldFocus } from "../app/projectFocus";
-import { FOOT_COUNT, HEADER_COUNT, HEADERS_ONLY, LIFTED, OVERFLOWS } from "../app/promptFoot";
+import {
+  FOOT_COUNT,
+  FOOT_PUBLISHED,
+  HEADER_COUNT,
+  HEADERS_ONLY,
+  OVERFLOWS,
+} from "../app/promptFoot";
 import { useAtRest } from "../app/stage/atRest";
 import { RowMenu } from "../design/core/RowMenu";
 import { focusWithRing } from "../design/focus";
@@ -77,15 +83,17 @@ export function Rail({
   // Settings takes the message box away, and with it the lift that sets the
   // scrolling rail's room (app/promptFoot.ts), so behind Settings that room
   // grows and the browser pulls a far offset back. The rail keeps the offset
-  // it had and takes it again once its lift is as it was, unless it was
-  // scrolled since.
+  // it had and takes it again, once, when the box is back and has marked it
+  // (FOOT_PUBLISHED), as far as the room it has then allows; with no box to
+  // come back, it drops it.
   const awayNow = useRef(away);
-  const kept = useRef<{ top: number; lifted: boolean } | null>(null);
+  const kept = useRef<number | null>(null);
   useLayoutEffect(() => {
     awayNow.current = away;
     const rail = root.current;
-    if (rail && away && side === SCROLLING_RAIL)
-      kept.current = { top: rail.scrollTop, lifted: rail.hasAttribute(LIFTED) };
+    if (!rail || side !== SCROLLING_RAIL) return;
+    if (away) kept.current = rail.scrollTop;
+    else if (!document.querySelector("[data-prompt-dock]")) kept.current = null;
   }, [away, side]);
   useLayoutEffect(() => {
     const rail = root.current;
@@ -120,11 +128,6 @@ export function Rail({
         return node && !node.hasAttribute("data-side-panel-off-rail") ? [{ panel, node }] : [];
       });
       if (side === SCROLLING_RAIL) {
-        const back = kept.current;
-        if (back && !awayNow.current && rail.hasAttribute(LIFTED) === back.lifted) {
-          kept.current = null;
-          rail.scrollTop = back.top;
-        }
         // Its bands are margins (design/styles.css), so its box is the room
         // it scrolls in, and unlifted that room is the row less the bands.
         const overflows = rail.scrollHeight - (row - ownPadding) > 1;
@@ -209,13 +212,21 @@ export function Rail({
     const scrolled = () => {
       if (!awayNow.current) kept.current = null;
     };
+    const marked = () => {
+      const top = kept.current;
+      if (top === null || awayNow.current) return;
+      kept.current = null;
+      rail.scrollTop = top;
+    };
     rail.addEventListener("scroll", scrolled, { passive: true });
+    rail.addEventListener(FOOT_PUBLISHED, marked);
     measure();
     return () => {
       observer.disconnect();
       mutations.disconnect();
       cancelAnimationFrame(frame);
       rail.removeEventListener("scroll", scrolled);
+      rail.removeEventListener(FOOT_PUBLISHED, marked);
     };
   }, [panels, layout, side]);
   const hidden = panels.filter((panel) => room.hidden.has(panel.id));

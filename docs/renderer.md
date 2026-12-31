@@ -794,17 +794,24 @@ the input narrows instead (`--prompt-narrowed`,
 centred as before,
 to end at the edge of each rail it would have stood on,
 and stands at its own floor.
+It narrows only when the headers would lift it above where the window and its notices put it (`--prompt-floor-window`, `--prompt-floor-base`), since only then does clearing them give the rail room.
 It never narrows below its narrowest width (`PROMPT_MIN_WIDTH`,
 "Docked rails and the input's room"):
-where that is not enough it keeps its usual width,
+where centred it would, as at a larger Size, it keeps that width and stands aside (`--prompt-shifted`) only as far as it must to end at those edges,
+over the left rail, which ends above it;
+where even that leaves no room inside the window's `--space-4` margin it keeps its usual width,
 since a narrower box would gain the rail no room.
-The answer reads the input's usual box,
+The answer reads the input's usual box and its notices at the usual width and place,
+laid out for the reading and never drawn,
 the rails' boxes and the headers each rail leaves at its foot (`data-rail-foot`),
 none of which the narrowing changes,
 so it cannot undo itself;
 while a card is up the headers step aside and nothing narrows.
 `window-size.spec.ts` ("the main message narrows to leave a left rail beside it room over the other rail's tall foot") holds eight collapsed headers on the right rail beside six open panels on the left in a 1100 × 640 window,
-and scrolls the left rail to its lowest panel with the wheel.
+checks that the message is narrower than with nothing on the right rail and keeps its middle, the window's,
+scrolls the left rail to its lowest panel with the wheel,
+and sees the message take its usual width back once the right rail is empty;
+at 150% Size it sees the message stand aside, inside the window, and the wheel reach the lowest panel again.
 Its overflow mark reads its panels against the row less its bands, which the rail ending higher does not change, so it cannot undo itself either.
 Where the input already clears a rail, nothing changes.
 A card changes nothing either: no card is narrower than the input's 560px, so a card folds the rails wherever the input would share their columns ("Whole-window size"), and its room and place are what they were.

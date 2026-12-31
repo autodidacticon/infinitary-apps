@@ -1231,7 +1231,8 @@ test("the main message narrows to leave a left rail beside it room over the othe
   // Outside request #2822: the left rail scrolls in the room above the main
   // message. Standing on the right rail's tall stack of collapsed headers
   // would lift the message until that room was gone, so the centred message
-  // narrows to clear them instead.
+  // narrows to clear them instead, and at a larger Size, where even its
+  // narrowest width would stand on them, it stands aside over the left rail.
   const userDataDir = scratchDir("infinitary-narrowed-message-");
   seedHeaderStack(userDataDir, "left", 6);
   seedHeaderStack(userDataDir, "right", 8);
@@ -1240,45 +1241,98 @@ test("the main message narrows to leave a left rail beside it room over the othe
     const { page, app } = launched;
     await expect(page.locator('[data-side-panel="right8"]')).toBeAttached({ timeout: 30_000 });
     await resizeWindow(app, page, { width: 1100, height: 640 });
-    await page.evaluate(() => {
-      const collapsed: Record<string, boolean> = {};
-      for (let i = 1; i <= 8; i += 1) collapsed[`right${i}`] = true;
-      for (let i = 1; i <= 6; i += 1) collapsed[`left${i}`] = false;
-      return window.infinitary.settings.setLayout({
-        collapsedPanels: collapsed,
-        hiddenPanels: { activity: true, now: true },
-        placements: {},
+    const showRightStack = (shown: boolean) =>
+      page.evaluate((shown) => {
+        const collapsed: Record<string, boolean> = {};
+        const hidden: Record<string, boolean> = { activity: true, now: true };
+        for (let i = 1; i <= 8; i += 1) {
+          collapsed[`right${i}`] = true;
+          if (!shown) hidden[`right${i}`] = true;
+        }
+        for (let i = 1; i <= 6; i += 1) collapsed[`left${i}`] = false;
+        return window.infinitary.settings.setLayout({
+          collapsedPanels: collapsed,
+          hiddenPanels: hidden,
+          placements: {},
+        });
+      }, shown);
+    const dock = page.locator("[data-prompt-dock]");
+    const message = () =>
+      dock.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return { width: box.width, middle: (box.left + box.right) / 2, window: innerWidth / 2 };
       });
-    });
     const left = page.locator('[data-rail="left"]');
+    // With nothing on the right rail, the message keeps its usual width.
+    await showRightStack(false);
+    await expect(page.locator('[data-side-panel="right8"]')).toBeHidden();
+    await expect(left).toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    const usual = await message();
+    await showRightStack(true);
+    await expect(page.locator('[data-side-panel="right8"] > header')).toBeVisible();
     for (const mark of ["data-rail-lifted", "data-rail-scrolls"])
       await expect(left).toHaveAttribute(mark, "");
     await expect.poll(() => layoutChanges(page)).toBe(0);
     await expect.poll(() => headersUnderInput(page)).toEqual([]);
-    // One open panel's header and four rows fit in the room the rail keeps.
-    const [room, usable] = await left.evaluate((node) => {
-      const probe = document.createElement("div");
-      probe.style.cssText =
-        "position:absolute;height:calc(var(--rail-header-height) + var(--rail-body-min-height))";
-      document.body.append(probe);
-      const need = probe.getBoundingClientRect().height;
-      probe.remove();
-      return [node.clientHeight, need];
-    });
-    expect(room).toBeGreaterThanOrEqual(usable);
-    // A wheel over the rail scrolls it to its lowest panel.
-    const box = await left.boundingBox();
-    if (!box) throw new Error("The left rail is not drawn");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, 2_000);
-    const lowest = page.locator('[data-side-panel="left6"] > header');
-    await expect
-      .poll(async () => {
-        const header = await lowest.boundingBox();
-        return header ? within(header, box) : ["not drawn"];
-      })
-      .toEqual([]);
+    // Narrower than its usual width, in the same middle, the window's.
+    const narrowed = await message();
+    expect(narrowed.width).toBeLessThan(usual.width);
+    expect(narrowed.middle).toBeCloseTo(usual.middle, 0);
+    expect(narrowed.middle).toBeCloseTo(narrowed.window, 0);
+    // One open panel's header and four rows fit in the room the rail keeps,
+    // and a wheel over the rail scrolls it to its lowest panel.
+    const expectLeftRailReached = async () => {
+      const [room, usable] = await left.evaluate((node) => {
+        const probe = document.createElement("div");
+        probe.style.cssText =
+          "position:absolute;height:calc(var(--rail-header-height) + var(--rail-body-min-height))";
+        document.body.append(probe);
+        const need = probe.getBoundingClientRect().height;
+        probe.remove();
+        return [node.clientHeight, need];
+      });
+      expect(room).toBeGreaterThanOrEqual(usable);
+      const box = await left.boundingBox();
+      if (!box) throw new Error("The left rail is not drawn");
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 2_000);
+      const lowest = page.locator('[data-side-panel="left6"] > header');
+      await expect
+        .poll(async () => {
+          const header = await lowest.boundingBox();
+          return header ? within(header, box) : ["not drawn"];
+        })
+        .toEqual([]);
+    };
+    await expectLeftRailReached();
     await capture(launched, "narrowed-message.png");
+    // The stack gone, the message takes its usual width back.
+    await showRightStack(false);
+    await expect.poll(async () => (await message()).width).toBe(usual.width);
+    // At 150%, the narrowest centred message would still stand on the right
+    // rail's headers, so it stands aside, inside the window.
+    await chooseSize(page, 150);
+    await expect.poll(() => zoomFactor(app)).toBe(1.5);
+    await showRightStack(true);
+    await expect(page.locator('[data-side-panel="right8"] > header')).toBeVisible();
+    for (const mark of ["data-rail-lifted", "data-rail-scrolls"])
+      await expect(left).toHaveAttribute(mark, "");
+    await expect.poll(() => layoutChanges(page)).toBe(0);
+    await expect.poll(() => headersUnderInput(page)).toEqual([]);
+    const aside = await message();
+    expect(aside.middle).toBeLessThan(aside.window);
+    const shown = await dock.boundingBox();
+    if (!shown) throw new Error("The main message is not drawn");
+    const viewport = await page.evaluate(() => ({
+      x: 0,
+      y: 0,
+      width: innerWidth,
+      height: innerHeight,
+    }));
+    expect(within(shown, viewport)).toEqual([]);
+    await expectLeftRailReached();
+    await capture(launched, "narrowed-message-150.png");
   } finally {
     await launched.close();
   }

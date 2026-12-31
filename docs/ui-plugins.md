@@ -1305,9 +1305,13 @@ A panel scrolled out of view is still drawn: its page keeps running, and the win
 Where the message box reaches into its columns,
 it ends above the box and its last-turn lane while it has an expanded panel or its panels need more than its whole height (`data-rail-overflows`),
 and scrolls in that room (`docs/renderer.md`, "Expanded panels beside the input"),
-where the message box narrows rather than leave it less than one header and four rows.
+where the message box narrows, and stands aside where centred it cannot, rather than leave it less than one header and four rows.
 Settings takes the message box away and with it that lift, so its room grows behind Settings;
-the rail keeps the place it was scrolled to and takes it again on the way back, unless it was scrolled since.
+the rail keeps the place it was scrolled to and takes it again once,
+when the message box is back and has marked it (`FOOT_PUBLISHED`,
+`promptFoot.ts`),
+as far down as the room it has then allows,
+unless it was scrolled since.
 
 On the right rail, `railRoom.ts` folds panels nearest the middle first, keeping an explicit expand (the existing false collapse record) until unpinned panels fold.
 The rail's newest explicit expand folds after every other panel,

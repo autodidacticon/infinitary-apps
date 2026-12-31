@@ -42,8 +42,9 @@
   --prompt-panels: 0px;
   /* The input's foot above the floor: --space-9 less its share, but never
      less than the notices hanging under it need. */
+  --prompt-floor-window: calc(var(--space-9) - var(--stage-squeeze) * 84 / 144);
   --prompt-floor-base: max(
-    calc(var(--space-9) - var(--stage-squeeze) * 84 / 144),
+    var(--prompt-floor-window),
     calc(var(--prompt-notices) + var(--space-2))
   );
   /* With no card up, the foot stands on those headers instead of being

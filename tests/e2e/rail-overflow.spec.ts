@@ -498,7 +498,8 @@ test("the left rail scrolls to every open panel at its full height instead of fo
  * gathered; the rail lifted and scrolling, its room clear of the message
  * box and the lane, and its marks still for a second; ⇧F6 from the message
  * box bringing the lowest clock into that room; Settings leaving it scrolled
- * where it was, and the same after it;
+ * where it was, and, widened behind Settings, leaving no offset to take
+ * later; the same after it;
  * and the same lift and clearance with every clock collapsed by hand in a
  * window too short for their headers.
  * Platform: hermetic hidden Electron with resizable content and the mock
@@ -584,6 +585,23 @@ test("beside the message box the left rail scrolls above it instead of folding",
     await leaveSettings(page);
     await expect(rail).toHaveAttribute("data-rail-lifted", "");
     await expect.poll(() => rail.evaluate((node) => node.scrollTop)).toBe(end);
+
+    // Widened behind Settings until the message box clears the rail, it
+    // comes back unlifted, as far down as that room allows, and keeps that
+    // place when the window narrows again: Settings leaves no offset behind
+    // to take later.
+    await pressWindowKey(app, ",", ["meta"]);
+    await expect(page.locator("[data-settings-column]")).toBeVisible();
+    await resizeWindow(app, page, { width: 1400, height: 500 });
+    await leaveSettings(page);
+    await expect(rail).not.toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(marksChanged).toBe(0);
+    const wide = await rail.evaluate((node) => node.scrollTop);
+    expect(wide).toBeLessThan(end);
+    await resizeWindow(app, page, { width: 1100, height: 500 });
+    await expect(rail).toHaveAttribute("data-rail-lifted", "");
+    await expect.poll(marksChanged).toBe(0);
+    expect(await rail.evaluate((node) => node.scrollTop)).toBe(wide);
     await rail.evaluate((node) => node.scrollTo({ top: 0 }));
     await expectScrollsAboveInput();
 
