@@ -106,6 +106,9 @@ export function KeyHintBox({
                 left: "50%",
                 transform: "translateX(-50%)",
                 maxWidth: "calc(100% - 2 * var(--space-4))",
+                // Each part keeps to its line, the parts wrapping between them: from
+                // the window's middle, a part could otherwise wrap to fit half the window.
+                whiteSpace: "nowrap",
               }),
         }
       : {
@@ -115,7 +118,7 @@ export function KeyHintBox({
           right: `calc(var(--space-4) + 2 * max(0px, -1 * ${promptAside(cardShift)}))`,
           width: "fit-content",
           // While the box is narrowed to clear a rail's headers, no wider than it, so
-          // the hint clears them too; it wraps to a second row instead. Otherwise the
+          // the hint clears them too; its words wrap inside it instead. Otherwise the
           // insets alone bound it: 100% of the window is never the tighter bound.
           maxWidth: `var(${PROMPT_NARROWED}, 100%)`,
           marginInline: "auto",

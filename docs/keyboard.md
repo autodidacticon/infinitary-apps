@@ -1278,7 +1278,7 @@ With less room, as in a laptop's window (`docs/renderer.md`, "Short windows"), i
 which follows the card's column and stands aside of it where the left rail needs the room (`promptAside` in `src/renderer/src/app/promptFoot.ts`,
 `docs/renderer.md`,
 "Expanded panels beside the input"),
-and while the box is narrowed to clear a rail's headers it is no wider than the box and wraps to a second row.
+and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
@@ -1287,7 +1287,7 @@ so the reply stays in sight.
 A list of keys too long for one row takes two and may cover the pager's count.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
-and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside and no wider than a narrowed box.
+and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside, and the key reminder and the next keys no wider than a narrowed box, their words inside it.
 
 ### The key reminder
 
