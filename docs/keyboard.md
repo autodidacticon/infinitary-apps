@@ -1300,6 +1300,7 @@ the hint takes the line of the captain's own words over it,
 so the reply stays in sight.
 A list of keys too long for one row takes as many rows as the last turn's lane holds (`LAST_TURN_LANE`), where a rail lifted over the box ends, and may cover the pager's count.
 The keys that do not fit wait behind Tab, which the list names last, as More keys, and which shows the next of them ("Two-key shortcuts").
+A page with room for only one key and More leaves out the closing line that names Esc.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
 and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,

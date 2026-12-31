@@ -15,7 +15,7 @@ First the pressed key in one lit `KeyCap` (an `--accent-dim` fill and an `--acce
 Then one entry per next key, in the catalog's order and then the panels': its key in a `KeyCap` and the command's words at `--text-sm` / `--fg-2`, wrapping onto more lines when they do not fit, `--space-2` by `--space-4` apart; a name with no break of its own breaks inside the strip rather than leave it.
 While keys wait behind Tab, the entries end with `Tab` in a `KeyCap` (⇥ on a Mac) and "More keys" at `--text-sm` / `--fg-3`.
 A two-key shortcut whose first key holds ⌘ reads that way (`⌘K` then `S`); a plain first key reads as itself (`G` then `T`), and an arrow as its glyph.
-Last, at the strip's end, one hint at `--text-xs` / `--fg-3`: "Esc cancels another key acts as usual".
+Last, at the strip's end, one hint at `--text-xs` / `--fg-3`: "Esc cancels another key acts as usual"; a page above the box with room for only one key and More leaves it out rather than cut it.
 
 **When it goes.**
 A listed key runs its command and the strip goes; Escape ends the wait and the strip goes; Tab, while keys wait behind it, shows the next of them and the strip stays; any other key ends the wait and acts as it would have; the window losing focus, a navigation and recording a key end it too.

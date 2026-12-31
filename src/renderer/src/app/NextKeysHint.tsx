@@ -56,16 +56,21 @@ function NextKeysPage({
   const system = thisDesktop().keys;
   const [start, setStart] = useState(0);
   const [fit, setFit] = useState<number | null>(null);
+  const [tight, setTight] = useState(false);
   const shown = next.slice(start, fit === null ? undefined : start + fit);
   const hidden = shown.length < next.length;
 
   // Before paint, until the keys fit: keep those whose row ends inside the box, one
-  // less for the More keys entry the cut brings, and measure again.
+  // less for the More keys entry the cut brings, and measure again. A page with room
+  // for one key and More, such as a name wrapped to two lines, leaves out the Esc line.
   useLayoutEffect(() => {
     const el = box.current;
     if (place === "bottom" || !el || el.scrollHeight <= el.clientHeight) return;
     const keys = [...el.querySelectorAll<HTMLElement>("[data-next-key]")];
-    if (keys.length <= 1) return;
+    if (keys.length <= 1) {
+      setTight(true);
+      return;
+    }
     const fits = keys.filter((key) => key.offsetTop + key.offsetHeight <= el.clientHeight);
     setFit(Math.max(1, fits.length - 1));
   });
@@ -75,7 +80,10 @@ function NextKeysPage({
     if (place === "bottom") return;
     const root = document.documentElement;
     let narrowed = root.style.getPropertyValue(PROMPT_NARROWED);
-    const remeasure = () => setFit(null);
+    const remeasure = () => {
+      setFit(null);
+      setTight(false);
+    };
     const watch = new MutationObserver(() => {
       const now = root.style.getPropertyValue(PROMPT_NARROWED);
       if (now === narrowed) return;
@@ -100,6 +108,7 @@ function NextKeysPage({
         const after = start + shown.length;
         setStart(after >= next.length ? 0 : after);
         setFit(null);
+        setTight(false);
       }),
     [start, shown.length, next.length],
   );
@@ -135,9 +144,13 @@ function NextKeysPage({
           <span style={{ color: "var(--fg-3)" }}>{m.shellNextKeysMore()}</span>
         </span>
       )}
-      <span style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--fg-3)" }}>
-        {m.shellNextKeysHint()}
-      </span>
+      {!tight && (
+        <span
+          style={{ marginInlineStart: "auto", fontSize: "var(--text-xs)", color: "var(--fg-3)" }}
+        >
+          {m.shellNextKeysHint()}
+        </span>
+      )}
     </>
   );
 }

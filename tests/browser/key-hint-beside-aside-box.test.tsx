@@ -309,4 +309,7 @@ test("the next keys break a panel command's unbroken name inside a narrowed box"
   }
   expect(hint.textContent).toContain(UNBROKEN.label);
   expectInsideNarrowedBox(hint);
+  // Its two lines leave room for the lead and More but not the Esc line, which that page leaves out rather than cut.
+  expect(hint.scrollHeight).toBeLessThanOrEqual(hint.clientHeight);
+  expect(hint.querySelector("[data-next-keys-more]")).not.toBeNull();
 });
