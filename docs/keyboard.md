@@ -1284,8 +1284,6 @@ which follows the card's column and stands aside of it where the left rail needs
 `docs/renderer.md`,
 "Expanded panels beside the input"),
 and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
-There a command's name with no break of its own, such as a panel's long compound word, breaks inside the box rather than leave it.
-A key in a hint stays whole on one line wherever it stands.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,
@@ -1296,11 +1294,7 @@ over a narrowed box it covers the rail lifted over the box until the second key,
 and in the smallest window at a larger Size it reaches past the window's top.
 The box moves nothing: the message box, the counter and the card keep their places while it shows.
 `tests/e2e/laptop-card-height.spec.ts` checks both places,
-and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside,
-and the key reminder and the next keys no wider than a narrowed box,
-their words inside it,
-a panel command's name with no break of its own included,
-its key whole on one line.
+and `tests/browser/key-hint-beside-aside-box.test.tsx` checks the hint centred on a box that stands aside, and the key reminder and the next keys no wider than a narrowed box, their words inside it.
 
 ### The key reminder
 

@@ -19,11 +19,6 @@ const ABOVE_BOX_PX = { line: 7, words: 29 } as const;
 
 const REPLY = "[data-last-turn-pair]:not([data-older], [data-leaving], [data-fading]) .row.mate";
 
-/** Whether the message box is narrowed to clear a rail's headers. */
-function readNarrowed(): boolean {
-  return document.documentElement.style.getPropertyValue(PROMPT_NARROWED) !== "";
-}
-
 function readPlace(): HintPlace {
   const root = document.documentElement;
   const dock = document.querySelector<HTMLElement>("[data-prompt-dock]");
@@ -47,21 +42,16 @@ function mark(owner: object, place: HintPlace | null): void {
   else document.documentElement.removeAttribute("data-key-hint-above");
 }
 
-/** Where the hint stands, and whether it stands above a narrowed box, capped to its width. */
-function useHintPlace(): { place: HintPlace; capped: boolean } {
+function useHintPlace(): HintPlace {
   const home = useShellStore((s) => s.view === "home");
   const [read, setRead] = useState<HintPlace>("bottom");
-  const [narrowed, setNarrowed] = useState(false);
   const place = home ? read : "bottom";
   useLayoutEffect(() => {
     if (!home) return;
-    const measure = () => {
-      setRead(readPlace());
-      setNarrowed(readNarrowed());
-    };
+    const measure = () => setRead(readPlace());
     measure();
     window.addEventListener("resize", measure);
-    // The floor, the notices' height and the box's narrowing are written on the root's own style.
+    // The floor and the notices' height are written on the root's own style.
     const root = new MutationObserver(measure);
     root.observe(document.documentElement, {
       attributes: true,
@@ -80,7 +70,7 @@ function useHintPlace(): { place: HintPlace; capped: boolean } {
   const [owner] = useState(() => ({}));
   useLayoutEffect(() => mark(owner, place), [owner, place]);
   useEffect(() => () => mark(owner, null), [owner]);
-  return { place, capped: place !== "bottom" && narrowed };
+  return place;
 }
 
 /**
@@ -102,7 +92,7 @@ export function KeyHintBox({
   children: React.ReactNode;
 } & Omit<React.HTMLAttributes<HTMLDivElement>, "style"> &
   Record<`data-${string}`, string>) {
-  const { place, capped } = useHintPlace();
+  const place = useHintPlace();
   const cardShift = useShellStore((s) => s.cardColumnShift);
   const stands: React.CSSProperties =
     place === "bottom"
@@ -135,9 +125,6 @@ export function KeyHintBox({
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
           boxSizing: "border-box",
           minHeight: 28,
-          // `anywhere`, unlike `break-word`, lets a part shrink to the box, so a name with no
-          // break of its own breaks inside the box rather than leave it; it is inherited.
-          ...(capped && { overflowWrap: "anywhere" }),
           padding: "0 var(--space-3)",
           alignItems: "center",
         };

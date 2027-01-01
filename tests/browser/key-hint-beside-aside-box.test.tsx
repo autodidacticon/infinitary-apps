@@ -1,6 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
-import { type NextKey, nextKeys, type PanelCommand, panelCommandId } from "@shared/keyboard";
-import { DEFAULT_KEYMAP_SNAPSHOT, presetKeymap, resolveBindings } from "@shared/keymap";
+import { nextKeys } from "@shared/keyboard";
+import { presetKeymap, resolveBindings } from "@shared/keymap";
 import { TMUX_PREFIX } from "@shared/keyPresets";
 import { DEFAULT_KEY_REMINDERS } from "@shared/keyReminders";
 import type React from "react";
@@ -14,7 +14,6 @@ import { NextKeysHint } from "../../src/renderer/src/app/NextKeysHint";
 import { PROMPT_NARROWED, PROMPT_SHIFTED } from "../../src/renderer/src/app/promptFoot";
 import { PROMPT_MIN_WIDTH } from "../../src/renderer/src/app/promptGeometry";
 import { useShellStore } from "../../src/renderer/src/app/store";
-import { setInstalledKeymap } from "../../src/renderer/src/design/core/installedKeys";
 import styles from "../../src/renderer/src/design/styles.css?inline";
 import { fakeBridge } from "./bridge";
 
@@ -55,10 +54,7 @@ afterEach(() => {
   }
   for (const name of PROPERTIES) document.documentElement.style.removeProperty(name);
   useShellStore.setState({ cardColumnShift: 0 });
-  // A newer install of the catalog's own keys: an older one would be refused.
-  setInstalledKeymap({ ...DEFAULT_KEYMAP_SNAPSHOT, version: ++installs });
 });
-let installs = 0;
 
 /** The key reminder's words for the sound button, as it showed in that window. */
 const REMINDER = `${m.commandAmbientToggle()} ${m.shellKeyReminderHint()}`;
@@ -128,13 +124,6 @@ function wordsSpan(hint: HTMLElement): { left: number; right: number } {
   return { left, right };
 }
 
-/** The tops of the lines `node`'s words are painted on. */
-function lineTops(node: HTMLElement): number[] {
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  return [...new Set([...range.getClientRects()].map((line) => Math.round(line.top)))];
-}
-
 /** The hint and every word it paints lie inside the narrowed box's columns. */
 function expectInsideNarrowedBox(hint: HTMLElement): void {
   const box = hint.getBoundingClientRect();
@@ -183,75 +172,13 @@ test("a click's key reminder for a long command wraps its words inside a narrowe
   expectInsideNarrowedBox(hint);
 });
 
-/** The keys that may follow tmux's prefix, with `panels` installed beside the preset. */
-function tmuxNextKeys(panels: readonly PanelCommand[] = []): NextKey[] {
-  const bindings = resolveBindings(presetKeymap("tmux"), panels);
-  const prefix = { ...TMUX_PREFIX, code: "KeyB", meta: false, alt: false, shift: false };
-  const press = { ...prefix, ctrl: true, composing: false, repeat: false };
-  return nextKeys(press, {}, bindings, panels);
-}
-
 test("the next keys after tmux's prefix wrap their words inside a narrowed box", async () => {
-  const next = tmuxNextKeys();
+  const bindings = resolveBindings(presetKeymap("tmux"));
+  const prefix = { ...TMUX_PREFIX, code: "KeyB", meta: false, alt: false, shift: false };
+  const next = nextKeys({ ...prefix, ctrl: true, composing: false }, {}, bindings);
   expect(next.length).toBeGreaterThan(1);
   const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
   bridge.push("inf:keyboard:next", { next });
   const hint = await above(overlay, "[data-next-keys]");
-  expectInsideNarrowedBox(hint);
-});
-
-/** A panel's command whose name, within the 60 letters a manifest allows, has no break of its own. */
-const UNBROKEN: PanelCommand = {
-  id: panelCommandId("umfragen", "aktualisieren"),
-  label: "Kundenzufriedenheitsumfrageergebnisübersichtsaktualisierung",
-  panel: "Umfragen",
-  keys: [{ key: "b", ctrl: true, second: { key: "u" } }],
-};
-
-function install(command: PanelCommand): void {
-  const panels = [command];
-  const saved = presetKeymap("tmux");
-  setInstalledKeymap({
-    ...DEFAULT_KEYMAP_SNAPSHOT,
-    version: ++installs,
-    saved,
-    bindings: resolveBindings(saved, panels),
-    panels,
-  });
-}
-
-test("a click's key reminder breaks a panel command's unbroken name inside a narrowed box", async () => {
-  install(UNBROKEN);
-  const overlay = draw(
-    <>
-      <button type="button" data-key-command={UNBROKEN.id}>
-        {UNBROKEN.label}
-      </button>
-      <KeyReminder />
-    </>,
-    0,
-    PROMPT_MIN_WIDTH,
-  );
-  const control = overlay.querySelector("button");
-  if (!control) throw new Error("The control is not drawn");
-  await userEvent.click(control);
-  const hint = await above(overlay, "[data-key-reminder]");
-  expect(hint.textContent).toContain(UNBROKEN.label);
-  expectInsideNarrowedBox(hint);
-  // Only the name that cannot fit breaks: its two-step key keeps to one line.
-  const key = hint.querySelector("kbd");
-  if (!key) throw new Error("The key is not drawn");
-  expect(key.textContent).toContain(" ");
-  expect(lineTops(key)).toHaveLength(1);
-});
-
-test("the next keys break a panel command's unbroken name inside a narrowed box", async () => {
-  install(UNBROKEN);
-  const next = tmuxNextKeys([UNBROKEN]);
-  expect(next.map(({ id }) => id)).toContain(UNBROKEN.id);
-  const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
-  bridge.push("inf:keyboard:next", { next });
-  const hint = await above(overlay, "[data-next-keys]");
-  expect(hint.textContent).toContain(UNBROKEN.label);
   expectInsideNarrowedBox(hint);
 });
