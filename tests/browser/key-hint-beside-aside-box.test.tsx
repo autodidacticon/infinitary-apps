@@ -22,9 +22,9 @@ import { fakeBridge } from "./bridge";
  * message box, a key hint stands above the box, centred on it. Beside a left
  * rail that scrolls (outside request #2822) the box can narrow to clear the
  * right rail's headers and stand aside of the card's column (docs/renderer.md,
- * "Expanded panels beside the input"). The hint centres on it there too, no
- * wider than it, its words wrapping inside it, where the window's middle and
- * its words' width would put it over those headers.
+ * "Expanded panels beside the input"). The hint centres on it there too, where
+ * the window's middle and its words' width would put it over those headers, no
+ * wider than it, its words wrapping inside it wherever they can break.
  */
 
 /** The page a 1100 × 640 window leaves at 150% Size, in px. */

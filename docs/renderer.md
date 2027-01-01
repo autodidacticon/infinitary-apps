@@ -799,7 +799,7 @@ It never narrows below its narrowest width (`PROMPT_MIN_WIDTH`,
 where centred it would, as at a larger Size, it keeps that width and stands aside (`--prompt-shifted`) only as far as it must to end there,
 over the left rail, which ends above it,
 and its notices and a key hint above it centre on it there (`promptAside`, `docs/keyboard.md`, "Where a hint stands");
-while it is narrowed, that hint is no wider than it either, so it clears the same headers;
+while it is narrowed, that hint is no wider than it either, so it clears the same headers, save a word with nowhere to break, which runs past it;
 where even that leaves no room inside the window's `--space-4` margin it keeps its usual width.
 Its notices take its width and can wrap taller,
 so it keeps a narrower width only when the floor its own notices leave it there (`--prompt-floor-window`, `--prompt-floor-base`) gives the left rail more room than standing on the headers did;

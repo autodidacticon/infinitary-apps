@@ -1283,7 +1283,8 @@ With less room, as in a laptop's window (`docs/renderer.md`, "Short windows"), i
 which follows the card's column and stands aside of it where the left rail needs the room (`promptAside` in `src/renderer/src/app/promptFoot.ts`,
 `docs/renderer.md`,
 "Expanded panels beside the input"),
-and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows.
+and while the box is narrowed to clear a rail's headers it is no wider than the box, its words wrapping inside it onto more rows wherever they can break;
+a word with nowhere to break, such as a long compound name, runs past the box.
 There it takes the line of the last choice,
 which fades out while the hint shows;
 where the first mate's reply shows on that line,

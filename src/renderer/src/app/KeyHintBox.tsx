@@ -118,8 +118,9 @@ export function KeyHintBox({
           right: `calc(var(--space-4) + 2 * max(0px, -1 * ${promptAside(cardShift)}))`,
           width: "fit-content",
           // While the box is narrowed to clear a rail's headers, no wider than it, so
-          // the hint clears them too; its words wrap inside it instead. Otherwise the
-          // insets alone bound it: 100% of the window is never the tighter bound.
+          // the hint clears them too; its words wrap inside it wherever they can break,
+          // and a word with nowhere to break runs past it. Otherwise the insets alone
+          // bound it: 100% of the window is never the tighter bound.
           maxWidth: `var(${PROMPT_NARROWED}, 100%)`,
           marginInline: "auto",
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
