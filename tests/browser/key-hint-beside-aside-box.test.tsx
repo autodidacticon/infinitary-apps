@@ -175,7 +175,7 @@ test("a click's key reminder for a long command wraps its words inside a narrowe
 test("the next keys after tmux's prefix wrap their words inside a narrowed box", async () => {
   const bindings = resolveBindings(presetKeymap("tmux"));
   const prefix = { ...TMUX_PREFIX, code: "KeyB", meta: false, alt: false, shift: false };
-  const next = nextKeys({ ...prefix, ctrl: true, composing: false }, {}, bindings);
+  const next = nextKeys({ ...prefix, ctrl: true, composing: false, repeat: false }, {}, bindings);
   expect(next.length).toBeGreaterThan(1);
   const overlay = draw(<NextKeysHint />, 0, PROMPT_MIN_WIDTH);
   bridge.push("inf:keyboard:next", { next });
