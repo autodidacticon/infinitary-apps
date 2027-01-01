@@ -299,7 +299,7 @@ export const keymapSnapshotSchema = z.object({
 /**
  * The two-key shortcuts whose first key the window just took, which the
  * next-keys hint lists (docs/keyboard.md, "Two-key shortcuts"), or null
- * once the window stopped waiting; `wait` numbers that wait.
+ * once the window stopped waiting.
  */
 export const nextKeysSchema = z.object({
   next: z
@@ -310,8 +310,7 @@ export const nextKeysSchema = z.object({
       }),
     )
     .nullable(),
-  wait: z.number().int().nonnegative(),
-}) as unknown as z.ZodType<{ next: NextKey[] | null; wait: number }>;
+}) as unknown as z.ZodType<{ next: NextKey[] | null }>;
 
 /** The catalog's own keys, before anything is installed. */
 export const DEFAULT_KEYMAP_SNAPSHOT: KeymapSnapshot = {

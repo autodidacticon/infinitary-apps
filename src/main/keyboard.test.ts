@@ -13,7 +13,6 @@ import {
   followWindowCommands,
   InstalledKeymap,
   moveCommands,
-  nextKeysHidden,
   offerWindowKey,
   recordWindowKeys,
   shellCommands,
@@ -259,7 +258,6 @@ describe("two-key shortcuts", () => {
   });
 
   // Accepted layers plan, piece 3: the hint lists each next key while the window waits.
-  // Outside request #2822: each wait is numbered, so the page's word on its hint names it.
   it("tells the page each pair that may follow while it waits, and null once it stops", () => {
     const { win, type, sent } = windowWithKeys();
     const { handlers } = recordingHandlers();
@@ -267,7 +265,7 @@ describe("two-key shortcuts", () => {
     type({ key: "j", code: "KeyJ", meta: true });
     const pair = { key: "j", meta: true, second: { key: "s" } };
     expect(sent.filter(([channel]) => channel === "inf:keyboard:next")).toEqual([
-      ["inf:keyboard:next", { next: [{ id: "settings.keyboard", binding: pair }], wait: 1 }],
+      ["inf:keyboard:next", { next: [{ id: "settings.keyboard", binding: pair }] }],
     ]);
     type({ key: "s", code: "KeyS" });
     type({ key: "j", code: "KeyJ", meta: true });
@@ -278,82 +276,13 @@ describe("two-key shortcuts", () => {
     expect(
       sent.filter(([channel]) => channel === "inf:keyboard:next").map(([, body]) => body),
     ).toEqual([
-      { next: [{ id: "settings.keyboard", binding: pair }], wait: 1 },
-      { next: null, wait: 1 },
-      { next: [{ id: "settings.keyboard", binding: pair }], wait: 2 },
-      { next: null, wait: 2 },
-      { next: [{ id: "settings.keyboard", binding: pair }], wait: 3 },
-      { next: null, wait: 3 },
+      { next: [{ id: "settings.keyboard", binding: pair }] },
+      { next: null },
+      { next: [{ id: "settings.keyboard", binding: pair }] },
+      { next: null },
+      { next: [{ id: "settings.keyboard", binding: pair }] },
+      { next: null },
     ]);
-  });
-
-  // Outside request #2822: a next-keys hint kept to the room beside the left rail
-  // leaves keys out, and Tab shows them.
-  it("takes Tab for the next keys only while the page says its hint leaves some out", () => {
-    const { win, contents, type, sent } = windowWithKeys();
-    const { ran, handlers } = recordingHandlers();
-    followWindowCommands(win, handlers, keys);
-    const more = () =>
-      sent.filter(([channel]) => channel === "inf:keyboard:next-more").map(([, body]) => body);
-    const wait = () => {
-      const [, body] = sent.filter(([channel]) => channel === "inf:keyboard:next").at(-1) ?? [];
-      return (body as { wait: number }).wait;
-    };
-    // Said before any wait, it is not kept for the next one.
-    nextKeysHidden(contents, 1, true);
-    type({ key: "j", code: "KeyJ", meta: true });
-    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
-    expect(type({ key: "s", code: "KeyS" })).toBe(false);
-    type({ key: "j", code: "KeyJ", meta: true });
-    nextKeysHidden(contents, wait(), true);
-    expect(type({ key: "Tab", code: "Tab" })).toBe(true);
-    // A held Tab is taken without paging on.
-    expect(type({ key: "Tab", code: "Tab", isAutoRepeat: true })).toBe(true);
-    expect(type({ key: "Tab", code: "Tab" })).toBe(true);
-    expect(more()).toEqual([{ wait: wait() }, { wait: wait() }]);
-    expect(type({ key: "s", code: "KeyS" })).toBe(true);
-    expect(ran).toEqual(["settings.keyboard"]);
-    // ⇧Tab and ⌃Tab are not the key: each ends the wait and acts as usual.
-    for (const modifier of [{ shift: true }, { control: true }]) {
-      type({ key: "j", code: "KeyJ", meta: true });
-      nextKeysHidden(contents, wait(), true);
-      expect(type({ key: "Tab", code: "Tab", ...modifier })).toBe(false);
-      expect(type({ key: "s", code: "KeyS" })).toBe(false);
-    }
-    // A wait starts again with nothing left out, until the page says so.
-    type({ key: "j", code: "KeyJ", meta: true });
-    nextKeysHidden(contents, wait(), true);
-    nextKeysHidden(contents, wait(), false);
-    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
-    expect(more()).toHaveLength(2);
-    expect(ran).toEqual(["settings.keyboard"]);
-  });
-
-  // Outside request #2822: the page's word arrives after a round trip, and may be on a wait
-  // that Escape already ended.
-  it("keeps a late word on an ended wait's hint from taking Tab in the wait after it", () => {
-    const { win, contents, type, sent } = windowWithKeys();
-    const { ran, handlers } = recordingHandlers();
-    followWindowCommands(win, handlers, keys);
-    const waits = () =>
-      sent
-        .filter(([channel]) => channel === "inf:keyboard:next")
-        .map(([, body]) => (body as { wait: number }).wait);
-    type({ key: "j", code: "KeyJ", meta: true });
-    const [paged] = waits();
-    expect(type({ key: "Escape", code: "Escape" })).toBe(true);
-    type({ key: "j", code: "KeyJ", meta: true });
-    const short = waits().at(-1);
-    if (paged === undefined || short === undefined) throw new Error("No wait was told");
-    expect(short).not.toBe(paged);
-    nextKeysHidden(contents, paged, true);
-    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
-    expect(type({ key: "s", code: "KeyS" })).toBe(false);
-    type({ key: "j", code: "KeyJ", meta: true });
-    nextKeysHidden(contents, waits().at(-1) ?? 0, true);
-    expect(type({ key: "Tab", code: "Tab" })).toBe(true);
-    expect(type({ key: "s", code: "KeyS" })).toBe(true);
-    expect(ran).toEqual(["settings.keyboard"]);
   });
 
   it("runs a pair whose second key is an arrow, and an unlisted key after a first acts as usual", () => {
@@ -431,7 +360,6 @@ describe("a plain first key when not typing", () => {
           },
           { id: "settings.open", binding: { key: "g", second: { key: "s" }, when: "not-typing" } },
         ],
-        wait: 1,
       },
     ]);
     // A list would use the arrow itself; the window takes it first for the pair.
@@ -439,16 +367,6 @@ describe("a plain first key when not typing", () => {
     startWait();
     expect(type({ key: "s", code: "KeyS" })).toBe(true);
     expect(ran).toEqual(["cards.next", "settings.open"]);
-  });
-
-  it("leaves Tab to the document focus moved to, even while the hint leaves keys out", () => {
-    const { contents, type, sent, startWait, focusFrame } = fixture();
-    startWait();
-    const [, told] = sent.filter(([channel]) => channel === "inf:keyboard:next").at(-1) ?? [];
-    nextKeysHidden(contents, (told as { wait: number }).wait, true);
-    focusFrame("project-note");
-    expect(type({ key: "Tab", code: "Tab" })).toBe(false);
-    expect(sent.some(([channel]) => channel === "inf:keyboard:next-more")).toBe(false);
   });
 
   it("ends on an unlisted key, which reaches the page, and once focus moves to another document", () => {
@@ -735,7 +653,7 @@ describe("not-typing offers", () => {
       expect(ran).toEqual(["commands.search"]);
       offerWindowKey(contents, press);
       expect(ran).toEqual(["commands.search", "settings.open"]);
-      expect(next().at(-1)).toEqual({ next: null, wait: expect.any(Number) });
+      expect(next().at(-1)).toEqual({ next: null });
       // Used once: a later key acts as itself.
       expect(type({ key: press.key, code: press.code })).toBe(false);
       expect(ran).toEqual(["commands.search", "settings.open"]);
@@ -750,7 +668,7 @@ describe("not-typing offers", () => {
       offerWindowKey(contents, x);
       offerWindowKey(contents, press);
       expect(ran).toEqual(["commands.search"]);
-      expect(next().at(-1)).toEqual({ next: null, wait: expect.any(Number) });
+      expect(next().at(-1)).toEqual({ next: null });
     });
 
     // INF-3547's later piece 5: Emacs on Linux's Ctrl+X Ctrl+B, whose Ctrl+X

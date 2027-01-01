@@ -576,17 +576,10 @@ export type FirstmateApi = SignInsApi & {
     setReminders: (
       change: import("./keyReminders").KeyReminderChange,
     ) => Promise<import("./keyReminders").KeyReminders>;
-    /**
-     * The two-key shortcuts that may finish the first key the window took, or null once it
-     * stopped waiting, with that wait's number.
-     */
+    /** The two-key shortcuts that may finish the first key the window took, or null once it stopped waiting. */
     onNext: (
-      listener: (next: readonly import("./keyboard").NextKey[] | null, wait: number) => void,
+      listener: (next: readonly import("./keyboard").NextKey[] | null) => void,
     ) => () => void;
-    /** Says whether wait `wait`'s next-keys hint leaves keys out, so a plain Tab shows them instead of ending it. */
-    nextHidden: (wait: number, hidden: boolean) => Promise<{ ok: true }>;
-    /** A plain Tab was pressed while wait `wait`'s next-keys hint left keys out: show the ones after those it shows. */
-    onNextMore: (listener: (wait: number) => void) => () => void;
   };
   /**
    * The card overlay (docs/card-overlay.md): its switch and key, this

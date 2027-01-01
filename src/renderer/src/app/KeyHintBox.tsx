@@ -1,7 +1,6 @@
 import type React from "react";
 import { type Ref, useEffect, useLayoutEffect, useState } from "react";
 import { PROMPT_NARROWED, promptAside } from "./promptFoot";
-import { LAST_TURN_LANE } from "./promptGeometry";
 import { useShellStore } from "./store";
 
 /** The least room under the message box a hint stands in: its own height, and air to the box and the window's edge. */
@@ -13,16 +12,16 @@ const ROOM_BELOW_PX = 64;
  * mate's reply shows there, in the line of the captain's own words over it
  * (`words`).
  */
-export type HintPlace = "bottom" | "line" | "words";
+type HintPlace = "bottom" | "line" | "words";
 
 /** From the message box's top edge to the row, centred on the line it stands in for (./promptGeometry). */
 const ABOVE_BOX_PX = { line: 7, words: 29 } as const;
 
 const REPLY = "[data-last-turn-pair]:not([data-older], [data-leaving], [data-fading]) .row.mate";
 
-/** The narrowed message box's width while it is narrowed, or null. */
-function readNarrowed(): string | null {
-  return document.documentElement.style.getPropertyValue(PROMPT_NARROWED) || null;
+/** Whether the message box is narrowed to clear a rail's headers. */
+function readNarrowed(): boolean {
+  return document.documentElement.style.getPropertyValue(PROMPT_NARROWED) !== "";
 }
 
 function readPlace(): HintPlace {
@@ -48,11 +47,11 @@ function mark(owner: object, place: HintPlace | null): void {
   else document.documentElement.removeAttribute("data-key-hint-above");
 }
 
-/** Where the hint stands, and the narrowed box's width it is capped to above that box, or null. */
-function useHintPlace(): { place: HintPlace; cap: string | null } {
+/** Where the hint stands, and whether it stands above a narrowed box, capped to its width. */
+function useHintPlace(): { place: HintPlace; capped: boolean } {
   const home = useShellStore((s) => s.view === "home");
   const [read, setRead] = useState<HintPlace>("bottom");
-  const [narrowed, setNarrowed] = useState<string | null>(null);
+  const [narrowed, setNarrowed] = useState(false);
   const place = home ? read : "bottom";
   useLayoutEffect(() => {
     if (!home) return;
@@ -81,7 +80,7 @@ function useHintPlace(): { place: HintPlace; cap: string | null } {
   const [owner] = useState(() => ({}));
   useLayoutEffect(() => mark(owner, place), [owner, place]);
   useEffect(() => () => mark(owner, null), [owner]);
-  return { place, cap: place === "bottom" ? null : narrowed };
+  return { place, capped: place !== "bottom" && narrowed };
 }
 
 /**
@@ -90,26 +89,20 @@ function useHintPlace(): { place: HintPlace; cap: string | null } {
  * docs/keyboard.md, "Where a hint stands"): at the bottom of the window where
  * it is clear of the message box, and otherwise one 28 px row above the box,
  * as wide as its words. It takes no pointer. `wide` spans the window at the
- * bottom, as the list of next keys does. Above a narrowed box it is capped to
- * the box's width, and `bounded` keeps it within the last turn's lane there,
- * where a rail lifted over the box ends (design/styles.css), clipping what
- * does not fit; `children` may read the place and that cap to fit its words
- * to them.
+ * bottom, as the list of next keys does.
  */
 export function KeyHintBox({
   wide = false,
-  bounded = false,
   boxRef,
   children,
   ...attributes
 }: {
   wide?: boolean;
-  bounded?: boolean;
   boxRef?: Ref<HTMLDivElement>;
-  children: React.ReactNode | ((place: HintPlace, cap: string | null) => React.ReactNode);
-} & Omit<React.HTMLAttributes<HTMLDivElement>, "style" | "children"> &
+  children: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "style"> &
   Record<`data-${string}`, string>) {
-  const { place, cap } = useHintPlace();
+  const { place, capped } = useHintPlace();
   const cardShift = useShellStore((s) => s.cardColumnShift);
   const stands: React.CSSProperties =
     place === "bottom"
@@ -142,15 +135,9 @@ export function KeyHintBox({
           bottom: `calc(var(--prompt-floor) + var(--prompt-height) + var(--prompt-growth) + ${ABOVE_BOX_PX[place]}px)`,
           boxSizing: "border-box",
           minHeight: 28,
-          ...(cap !== null && {
-            // `anywhere`, unlike `break-word`, lets a part shrink to the box, so a name with no
-            // break of its own breaks inside the box rather than leave it; it is inherited.
-            overflowWrap: "anywhere",
-            ...(bounded && {
-              maxHeight: `calc(${LAST_TURN_LANE}px + var(--space-4) - ${ABOVE_BOX_PX[place]}px)`,
-              overflow: "hidden",
-            }),
-          }),
+          // `anywhere`, unlike `break-word`, lets a part shrink to the box, so a name with no
+          // break of its own breaks inside the box rather than leave it; it is inherited.
+          ...(capped && { overflowWrap: "anywhere" }),
           padding: "0 var(--space-3)",
           alignItems: "center",
         };
@@ -174,7 +161,7 @@ export function KeyHintBox({
         fontSize: "var(--text-sm)",
       }}
     >
-      {typeof children === "function" ? children(place, cap) : children}
+      {children}
     </div>
   );
 }

@@ -1054,10 +1054,6 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
     "A card question's send key, sent only against a native press in that focused frame",
   ],
   "inf:keyboard:letter-ran": ["window", "The window confirms it ran a single-letter shortcut"],
-  "inf:keyboard:next-hidden": [
-    "window",
-    "The next-keys hint saying it leaves keys out of a wait, so a plain Tab shows them instead of ending it",
-  ],
   "inf:keyboard:record": ["window", "Keyboard settings recording the person's own presses"],
   "inf:window:control": ["window", "The window's own minimize, maximize and close buttons"],
   "inf:window:solid": [

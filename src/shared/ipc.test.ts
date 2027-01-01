@@ -428,9 +428,6 @@ describe("ipc contract", () => {
       "inf:frames:unmount",
       "inf:keyboard:keymap",
       "inf:keyboard:letter-ran",
-      // Outside request #2822: the next-keys hint says it leaves keys out of a wait, so a
-      // plain Tab shows them; the window's keys are this computer's own.
-      "inf:keyboard:next-hidden",
       "inf:keyboard:offer",
       "inf:keyboard:panels",
       "inf:keyboard:record",
@@ -508,8 +505,6 @@ describe("ipc contract", () => {
       "inf:keyboard:recorded",
       "inf:keyboard:reminders",
       "inf:keyboard:next",
-      // Outside request #2822: the plain Tab that shows a wait's next keys left out.
-      "inf:keyboard:next-more",
       // INF-7063's approved plan: the card overlay's switch, and its panel told to let go.
       "inf:overlay:settings",
       // INF-15581's approved plan: the call on in another page, and an ask for the page holding it.
